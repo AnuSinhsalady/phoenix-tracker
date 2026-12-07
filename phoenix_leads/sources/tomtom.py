@@ -1,6 +1,8 @@
 """TomTom Search API, category search: free 2,500 requests a month, no card.
 
-Up to 100 places per request, paged with `ofs`. Results usually include phone and website.
+Returns at most 100 places for any one area (asking for the next page returns nothing,
+checked live 2026-12-07), so a block with a full 100 is split into smaller blocks instead.
+Results usually include phone and website.
 TomTom calls its free tier an evaluation: check their terms before relying on it commercially.
 """
 from __future__ import annotations
@@ -19,7 +21,6 @@ from .base import send
 URL = "https://api.tomtom.com/search/2/categorySearch/{query}.json"
 SKU = "tomtom.search"
 PAGE_SIZE = 100
-MAX_PAGES = 3               # 300 places per block before the block is split
 
 
 def _hours(poi: dict) -> str:
@@ -59,7 +60,7 @@ def parse_result(item: dict) -> Place | None:
         name=name,
         lat=float(pos["lat"]),
         lng=float(pos["lon"]),
-        address=street or addr.get("freeformAddress", ""),
+        address=street,   # blank when there is no street (food trucks etc.)
         city=addr.get("municipality", ""),
         state=addr.get("countrySubdivisionCode") or addr.get("countrySubdivision", ""),
         zip=addr.get("postalCode", ""),
@@ -86,41 +87,31 @@ class TomTomSource:
         self.pause_s = pause_s
 
     def search(self, cell: Cell, budget: Budget) -> SearchResult:
-        places: list[Place] = []
-        ofs, pages, total = 0, 0, 0
-        url = URL.format(query=quote(self.category.query))
-        while pages < MAX_PAGES:
-            budget.require(SKU)
-            params = {
-                "key": self.api_key,
-                "categorySet": ",".join(self.category.tomtom_category_ids),
-                "topLeft": f"{cell.north:.6f},{cell.west:.6f}",
-                "btmRight": f"{cell.south:.6f},{cell.east:.6f}",
-                "countrySet": "US",
-                "language": "en-US",
-                "limit": PAGE_SIZE,
-                "ofs": ofs,
-            }
-            resp = send(self.session, "GET", url, params=params)
-            budget.record(SKU)
-            if self.pause_s:
-                time.sleep(self.pause_s)
-            if resp.status_code == 429:
-                raise BudgetExhausted("TomTom returned 429 (too many requests)")
-            if resp.status_code == 403:
-                raise SourceError(f"TomTom 403 (key invalid, not enabled for Search API, or monthly limit reached): "
-                                  f"{resp.text[:200]}")
-            if resp.status_code != 200:
-                raise SourceError(f"TomTom HTTP {resp.status_code}: {resp.text[:300]}")
-            data = resp.json()
-            results = data.get("results") or []
-            total = (data.get("summary") or {}).get("totalResults", len(results))
-            pages += 1
-            places.extend(p for p in (parse_result(r) for r in results) if p)
-            ofs += len(results)
-            if len(results) < PAGE_SIZE or ofs >= total:
-                break
-        return SearchResult(places, saturated=ofs < total, requests=pages)
+        budget.require(SKU)
+        params = {
+            "key": self.api_key,
+            "categorySet": ",".join(self.category.tomtom_category_ids),
+            "topLeft": f"{cell.north:.6f},{cell.west:.6f}",
+            "btmRight": f"{cell.south:.6f},{cell.east:.6f}",
+            "countrySet": "US",
+            "language": "en-US",
+            "limit": PAGE_SIZE,
+            "openingHours": "nextSevenDays",
+        }
+        resp = send(self.session, "GET", URL.format(query=quote(self.category.query)), params=params)
+        budget.record(SKU)
+        if self.pause_s:
+            time.sleep(self.pause_s)
+        if resp.status_code == 429:
+            raise BudgetExhausted("TomTom returned 429 (too many requests)")
+        if resp.status_code == 403:
+            raise SourceError(f"TomTom 403 (key invalid, not enabled for Search API, or monthly limit reached): "
+                              f"{resp.text[:200]}")
+        if resp.status_code != 200:
+            raise SourceError(f"TomTom HTTP {resp.status_code}: {resp.text[:300]}")
+        results = resp.json().get("results") or []
+        places = [p for p in (parse_result(r) for r in results) if p]
+        return SearchResult(places, saturated=len(results) >= PAGE_SIZE, requests=1)
 
     def dense_search(self, cell: Cell, budget: Budget) -> None:
         return None

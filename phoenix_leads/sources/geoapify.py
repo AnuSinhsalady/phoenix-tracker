@@ -83,7 +83,7 @@ class GeoapifySource:
         places: list[Place] = []
         offset, pages, last_count = 0, 0, 0
         while pages < MAX_PAGES:
-            budget.require(SKU, credits_for(PAGE_SIZE))
+            budget.require(SKU, credits_for(PAGE_SIZE), requests=1)
             params = {
                 "categories": ",".join(self.category.geoapify_categories),
                 "filter": f"rect:{cell.west:.6f},{cell.south:.6f},{cell.east:.6f},{cell.north:.6f}",
@@ -100,7 +100,7 @@ class GeoapifySource:
             if resp.status_code != 200:
                 raise SourceError(f"Geoapify HTTP {resp.status_code}: {resp.text[:300]}")
             features = resp.json().get("features", [])
-            budget.record(SKU, credits_for(len(features)))
+            budget.record(SKU, credits_for(len(features)), requests=1)
             pages += 1
             last_count = len(features)
             places.extend(p for p in (parse_feature(f) for f in features) if p)

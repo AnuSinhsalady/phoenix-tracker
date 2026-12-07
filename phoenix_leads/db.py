@@ -180,7 +180,7 @@ class Budget:
         self.store = store
         self.max_requests = max_requests
         self.allow_paid = allow_paid
-        self.used_this_run = 0
+        self.used_this_run = 0       # requests made in this run (what --max-requests limits)
 
     def remaining(self, sku: str) -> int | None:
         """Free calls left for this SKU in the current period (None = no limit known)."""
@@ -189,9 +189,13 @@ class Budget:
             return None
         return max(0, limit.guard - self.store.usage(period_for(sku), sku))
 
-    def require(self, sku: str, n: int = 1) -> None:
-        """Raise BudgetExhausted unless `n` more calls of `sku` fit."""
-        if self.max_requests is not None and self.used_this_run + n > self.max_requests:
+    def require(self, sku: str, n: int = 1, requests: int | None = None) -> None:
+        """Raise BudgetExhausted unless `n` more billing units of `sku` fit.
+
+        `requests` is how many HTTP requests that is (defaults to `n`); the per-run
+        --max-requests limit counts requests, the free-tier guard counts billing units."""
+        reqs = n if requests is None else requests
+        if self.max_requests is not None and self.used_this_run + reqs > self.max_requests:
             raise BudgetExhausted(f"reached this run's limit of {self.max_requests} requests")
         if self.allow_paid:
             return
@@ -203,6 +207,6 @@ class Budget:
                 f"Run again next {limit.period} to continue where it stopped, or pass --allow-paid."
             )
 
-    def record(self, sku: str, n: int = 1) -> None:
-        self.used_this_run += n
+    def record(self, sku: str, n: int = 1, requests: int | None = None) -> None:
+        self.used_this_run += n if requests is None else requests
         self.store.add_usage(period_for(sku), sku, n)

@@ -72,6 +72,13 @@ CATEGORIES: dict[str, Category] = {
 }
 
 
+# First three digits of valid ZIP codes per state. Records whose ZIP doesn't fit their state
+# are data errors (e.g. a Miami restaurant placed in Las Vegas) and are left out of exports.
+STATE_ZIP_PREFIXES: dict[str, tuple[str, ...]] = {
+    "NV": ("889", "890", "891", "893", "894", "895", "897", "898"),
+}
+
+
 @dataclass(frozen=True)
 class SkuLimit:
     period: str     # "month" or "day": when the free allowance resets

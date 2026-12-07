@@ -96,3 +96,22 @@ def test_csv_round_trip_preserves_edits(store, tmp_path):
     with path.open(newline="", encoding="utf-8-sig") as f:
         _, rows = rows_from_table(list(csv.reader(f)))
     assert len(rows) == 1 and rows[0]["Status"] == "Won"
+
+
+def test_wrong_state_zip_is_dropped(store):
+    _store_places(store, [
+        Place("tomtom", "t1", "Carpaccio", 36.10, -115.17, state="NV", zip="33154"),   # Miami ZIP
+        Place("tomtom", "t2", "Lotus", 36.11, -115.15, state="NV", zip="89119"),
+    ])
+    assert [l.name for l in build_leads(store.places())] == ["Lotus"]
+
+
+def test_same_source_listing_a_place_twice_is_folded(store):
+    _store_places(store, [
+        Place("tomtom", "t1", "Dunkin'", 36.1000, -115.1700),
+        Place("geoapify", "g1", "Dunkin'", 36.1000, -115.1701),
+        Place("geoapify", "g2", "Dunkin'", 36.1001, -115.1700),   # OpenStreetMap duplicate, ~11 m away
+        Place("geoapify", "g3", "Dunkin'", 36.1200, -115.1700),   # another branch 2 km away
+    ])
+    leads = build_leads(store.places())
+    assert len(leads) == 2 and sorted(l.found_on for l in leads) == ["Geoapify", "TomTom + Geoapify"]

@@ -79,26 +79,32 @@ def test_tomtom_parse():
     assert p.cuisine == "Thai" and (p.state, p.zip) == ("NV", "89119")
 
 
-def test_tomtom_request_shape_and_saturation(store):
-    full = {"summary": {"totalResults": 450},
-            "results": [dict(TT_RESULT, id=f"t{i}") for i in range(100)]}
-    session = FakeSession([FakeResponse(200, full)] * 3)
+def test_tomtom_request_shape_and_full_page_means_split(store):
+    full = {"summary": {"totalResults": 100}, "results": [dict(TT_RESULT, id=f"t{i}") for i in range(100)]}
+    session = FakeSession([FakeResponse(200, full)])
     result = TomTomSource("KEY", CAT, session=session, pause_s=0).search(CELL, Budget(store))
     call = session.calls[0]
     assert call["url"].endswith("/categorySearch/restaurant.json")
     p = call["params"]
     assert p["categorySet"] == "7315" and p["topLeft"] == "36.120000,-115.160000"
     assert p["btmRight"] == "36.100000,-115.140000" and p["limit"] == 100
-    assert [c["params"]["ofs"] for c in session.calls] == [0, 100, 200]
-    assert result.saturated                     # 450 exist, only 300 fetched: split the block
-    assert store.usage(period_for("tomtom.search"), "tomtom.search") == 3
+    assert result.saturated and len(session.calls) == 1   # TomTom caps at 100: split, don't page
+    assert store.usage(period_for("tomtom.search"), "tomtom.search") == 1
 
 
-def test_tomtom_stops_when_all_fetched(store):
+def test_tomtom_partial_page_is_complete(store):
     data = {"summary": {"totalResults": 2}, "results": [TT_RESULT, dict(TT_RESULT, id="t2")]}
     session = FakeSession([FakeResponse(200, data)])
     result = TomTomSource("KEY", CAT, session=session, pause_s=0).search(CELL, Budget(store))
-    assert len(result.places) == 2 and not result.saturated and len(session.calls) == 1
+    assert len(result.places) == 2 and not result.saturated
+
+
+def test_geoapify_run_limit_counts_requests_not_credits(store):
+    page = {"features": [GEO_FEATURE]}
+    session = FakeSession([FakeResponse(200, page)])
+    budget = Budget(store, max_requests=1)
+    GeoapifySource("KEY", CAT, session=session, pause_s=0).search(CELL, budget)   # 25-credit page fits
+    assert budget.used_this_run == 1
 
 
 # ---- merging all of them -----------------------------------------------------

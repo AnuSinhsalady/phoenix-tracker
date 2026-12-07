@@ -13,6 +13,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
+from .config import STATE_ZIP_PREFIXES
 from .geo import haversine_m
 
 STOP_WORDS = {"the", "restaurant", "restaurants", "and", "las", "vegas", "lv", "nv"}
@@ -125,27 +126,42 @@ def build_leads(rows: list[sqlite3.Row], include_closed: bool = False) -> list[L
         for r in (r for r in rows if r["source"] == source):
             by, bx = round(r["lat"] * BUCKET), round(r["lng"] * BUCKET)
             best, best_score = None, 0.0
+            dupe_score = 0.0
             for dy in (-1, 0, 1):
                 for dx in (-1, 0, 1):
                     for i in buckets.get((by + dy, bx + dx), []):
                         g = groups[i]
-                        if source in g.rows:
-                            continue   # one row per source per lead
                         a = g.anchor
                         s = is_same_place(r["name"], r["lat"], r["lng"], a["name"], a["lat"], a["lng"])
+                        if source in g.rows:
+                            # this lead already has a row from this source: r may be a duplicate entry
+                            other = g.rows[source]
+                            if haversine_m(r["lat"], r["lng"], other["lat"], other["lng"]) <= 60:
+                                dupe_score = max(dupe_score, s)
+                            continue
                         if s > best_score:
                             best, best_score = i, s
-            if best is None:
+            if best is not None:
+                groups[best].rows[source] = r
+            elif dupe_score >= 0.9:
+                continue   # the same source listed this place twice: keep the first
+            else:
                 groups.append(_Group({source: r}))
                 index(len(groups) - 1)
-            else:
-                groups[best].rows[source] = r
 
     leads = [_lead(g) for g in groups]
+    leads = [l for l in leads if zip_fits_state(l.zip, l.state)]
     if not include_closed:
         leads = [l for l in leads if l.business_status.lower() != "closed permanently"]
     leads.sort(key=lambda l: (l.zip, l.name.lower()))
     return leads
+
+
+def zip_fits_state(zip_code: str, state: str) -> bool:
+    prefixes = STATE_ZIP_PREFIXES.get((state or "").upper())
+    if not prefixes or not zip_code:
+        return True   # nothing to check against
+    return zip_code.startswith(prefixes)
 
 
 def _pick(g: _Group, column: str) -> str:
