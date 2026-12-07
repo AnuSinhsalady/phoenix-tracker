@@ -37,6 +37,18 @@ def make_source(name: str, args, area):
             sys.exit(f"Apple private key not found at {key_path}")
         from .sources.apple_maps import AppleMapsSource
         return AppleMapsSource(team, kid, key_path, category)
+    if name == "geoapify":
+        key = env("GEOAPIFY_API_KEY")
+        if not key:
+            sys.exit("GEOAPIFY_API_KEY is not set. Add it to .env (see README).")
+        from .sources.geoapify import GeoapifySource
+        return GeoapifySource(key, category)
+    if name == "tomtom":
+        key = env("TOMTOM_API_KEY")
+        if not key:
+            sys.exit("TOMTOM_API_KEY is not set. Add it to .env (see README).")
+        from .sources.tomtom import TomTomSource
+        return TomTomSource(key, category)
     if name == "osm":
         from .sources.openstreetmap import OpenStreetMapSource
         return OpenStreetMapSource(category)
@@ -57,7 +69,7 @@ def cmd_areas(args) -> None:
 
 def cmd_collect(args) -> None:
     area = AREAS[args.area]
-    sources = ["google", "osm", "apple"] if args.source == "all" else [args.source]
+    sources = ["google", "tomtom", "geoapify", "osm", "apple"] if args.source == "all" else [args.source]
     if args.source == "mock" and not args.db:
         args.db = str(config.DEMO_DB)   # never mix sample rows into the real database
         print(f"mock source: using the demo database {args.db}")
@@ -66,9 +78,11 @@ def cmd_collect(args) -> None:
         from .sources.apple_maps import AppleMapsSource
         from .sources.google_places import GooglePlacesSource
         from .sources.mock import MockSource
+        from .sources.geoapify import GeoapifySource
         from .sources.openstreetmap import OpenStreetMapSource
+        from .sources.tomtom import TomTomSource
         classes = {"google": GooglePlacesSource, "apple": AppleMapsSource, "osm": OpenStreetMapSource,
-                   "mock": MockSource}
+                   "geoapify": GeoapifySource, "tomtom": TomTomSource, "mock": MockSource}
         for name in sources:
             size = classes[name].start_cell_m
             cells = grid(area, size)
@@ -178,8 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("areas", help="list the areas and business categories you can sweep").set_defaults(func=cmd_areas)
 
     c = sub.add_parser("collect", help="sweep an area and store what each source finds")
-    c.add_argument("--source", choices=["google", "osm", "apple", "all", "mock"], default="all",
-                   help="all = Google + OpenStreetMap + Apple (any source without keys is skipped)")
+    c.add_argument("--source", choices=["geoapify", "tomtom", "osm", "google", "apple", "all", "mock"], default="all",
+                   help="all = every source that is set up in .env (others are skipped)")
     c.add_argument("--area", choices=list(AREAS), default="strip-downtown")
     c.add_argument("--category", choices=list(CATEGORIES), default="restaurants")
     c.add_argument("--fields", choices=["basic", "full"], default="full",
@@ -204,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.set_defaults(func=cmd_export)
 
     r = sub.add_parser("reset-sweep", help="forget a sweep's progress so it starts over (places are kept)")
-    r.add_argument("--source", choices=["google", "osm", "apple", "mock"], required=True)
+    r.add_argument("--source", choices=["geoapify", "tomtom", "osm", "google", "apple", "mock"], required=True)
     r.add_argument("--area", choices=list(AREAS), required=True)
     r.add_argument("--category", choices=list(CATEGORIES), default="restaurants")
     r.add_argument("--fields", choices=["basic", "full"], default="full")

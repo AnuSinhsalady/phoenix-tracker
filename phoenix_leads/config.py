@@ -57,6 +57,8 @@ class Category:
     apple_poi: str        # Apple Maps "includePoiCategories" value
     query: str            # free-text query word used by text searches
     osm_tags: tuple[tuple[str, str], ...] = ()   # OpenStreetMap key=value tags
+    geoapify_categories: tuple[str, ...] = ()    # Geoapify category strings
+    tomtom_category_ids: tuple[str, ...] = ()    # TomTom categorySet IDs
 
 
 # Restaurants only for now. To expand, add e.g. bars, cafes, salons here.
@@ -64,6 +66,8 @@ CATEGORIES: dict[str, Category] = {
     "restaurants": Category(
         "restaurants", google_type="restaurant", apple_poi="Restaurant", query="restaurant",
         osm_tags=(("amenity", "restaurant"), ("amenity", "fast_food")),
+        geoapify_categories=("catering.restaurant", "catering.fast_food"),
+        tomtom_category_ids=("7315",),   # 7315 = Restaurant (includes fast food)
     ),
 }
 
@@ -78,6 +82,7 @@ class SkuLimit:
 # Free allowances as published in December 2026:
 #  Google Places API (New): Pro 5,000/month, Enterprise 1,000/month, per SKU.
 #  Apple Maps Server API: 25,000 calls/day shared with MapKit JS.
+#  Geoapify: 3,000 credits/day (no card). TomTom Search API: 2,500 requests/month (no card).
 # The tool counts its own calls only. Calls made with the same keys elsewhere
 # are not seen, so also set a quota cap in Google Cloud (see README).
 SKU_LIMITS: dict[str, SkuLimit] = {
@@ -86,6 +91,8 @@ SKU_LIMITS: dict[str, SkuLimit] = {
     "google.text.pro": SkuLimit("month", 5000, 4900),
     "google.text.enterprise": SkuLimit("month", 1000, 950),
     "apple.calls": SkuLimit("day", 25000, 24000),
+    "geoapify.credits": SkuLimit("day", 3000, 2800),     # 1 credit per 20 places returned
+    "tomtom.search": SkuLimit("month", 2500, 2400),
 }
 
 

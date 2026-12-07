@@ -3,7 +3,7 @@
 Re-running an export updates the data columns of rows already in the sheet,
 appends new restaurants at the bottom, and never touches Status / Assigned To /
 Last Contact / Next Step / Notes, extra columns the team added, or rows the team
-typed in by hand. Rows are matched by Google, Apple or OpenStreetMap ID.
+typed in by hand. Rows are matched by any source's place ID.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ COLUMNS = [
     "Name", "Phone", "Cuisine", "Address", "City", "ZIP", "Website", "Rating", "Reviews", "Price",
     *SALES_COLUMNS,
     "Business Status", "Hours", "Google Maps", "Apple Maps", "OpenStreetMap", "Found On",
-    "Google Place ID", "Apple Place ID", "OSM ID", "First Seen", "Last Updated",
+    "Google Place ID", "Apple Place ID", "OSM ID", "Geoapify ID", "TomTom ID", "First Seen", "Last Updated",
 ]
 STATUS_OPTIONS = ["New", "Contacted", "Interested", "Demo Booked", "Won", "Lost", "Not a Fit"]
 _KEEP_FROM_SHEET = set(SALES_COLUMNS) | {"First Seen"}
@@ -50,6 +50,8 @@ def lead_to_row(lead: Lead) -> dict:
         "Google Place ID": lead.google_place_id,
         "Apple Place ID": lead.apple_place_id,
         "OSM ID": lead.osm_id,
+        "Geoapify ID": lead.geoapify_id,
+        "TomTom ID": lead.tomtom_id,
         "First Seen": lead.first_seen,
         "Last Updated": lead.last_updated,
     }
@@ -72,16 +74,15 @@ def merge_rows(existing_header: list[str], existing: list[dict], new_rows: list[
     """Update existing rows in place, append new ones, keep sales columns and extra columns."""
     header = list(COLUMNS) + [h for h in existing_header if h and h not in COLUMNS]
     out = [dict(r) for r in existing]
-    by_gid = {r.get("Google Place ID"): i for i, r in enumerate(out) if r.get("Google Place ID")}
-    by_aid = {r.get("Apple Place ID"): i for i, r in enumerate(out) if r.get("Apple Place ID")}
-    by_oid = {r.get("OSM ID"): i for i, r in enumerate(out) if r.get("OSM ID")}
+    id_columns = ["Google Place ID", "TomTom ID", "Geoapify ID", "Apple Place ID", "OSM ID"]
+    index = {col: {r.get(col): i for i, r in enumerate(out) if r.get(col)} for col in id_columns}
     used: set[int] = set()
     for row in new_rows:
-        idx = by_gid.get(row["Google Place ID"]) if row["Google Place ID"] else None
-        if idx is None and row["Apple Place ID"]:
-            idx = by_aid.get(row["Apple Place ID"])
-        if idx is None and row.get("OSM ID"):
-            idx = by_oid.get(row["OSM ID"])
+        idx = None
+        for col in id_columns:   # match on any ID the row and the sheet share
+            if row.get(col) and row[col] in index[col]:
+                idx = index[col][row[col]]
+                break
         if idx is not None and idx not in used:
             used.add(idx)
             target = out[idx]

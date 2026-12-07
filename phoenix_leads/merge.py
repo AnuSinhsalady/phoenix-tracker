@@ -1,4 +1,4 @@
-"""Combines results from Google, Apple and OpenStreetMap for the same restaurant into one lead.
+"""Combines results from all sources (Google, TomTom, Geoapify, Apple, OpenStreetMap) for the same restaurant into one lead.
 
 Google results are the base. Apple and OpenStreetMap results are matched to them (and to
 each other) when they are within about 100 m and the names match; anything unmatched
@@ -17,19 +17,22 @@ from .geo import haversine_m
 
 STOP_WORDS = {"the", "restaurant", "restaurants", "and", "las", "vegas", "lv", "nv"}
 BUCKET = 500  # ~220 m lat buckets for the neighbour lookup
-SOURCE_LABELS = {"google": "Google", "apple": "Apple", "osm": "OpenStreetMap"}
-SECONDARY = ["apple", "osm"]   # matched onto the Google base, in this order
+SOURCE_LABELS = {"google": "Google", "tomtom": "TomTom", "geoapify": "Geoapify", "apple": "Apple",
+                 "osm": "OpenStreetMap"}
+LABEL_ORDER = ["google", "tomtom", "geoapify", "apple", "osm"]
+SECONDARY = ["tomtom", "geoapify", "apple", "osm"]   # matched onto the Google base, in this order
+ANCHOR_ORDER = ["google", "mock", "tomtom", "geoapify", "apple", "osm"]
 # Field priority when sources disagree (first non-empty wins).
 PRIORITY = {
-    "name": ["google", "mock", "apple", "osm"],
-    "address": ["google", "mock", "apple", "osm"],
-    "city": ["google", "mock", "apple", "osm"],
-    "state": ["google", "mock", "apple", "osm"],
-    "zip": ["google", "mock", "apple", "osm"],
-    "phone": ["google", "mock", "osm"],
-    "website": ["google", "mock", "osm"],
-    "cuisine": ["google", "mock", "osm", "apple"],
-    "hours": ["google", "mock", "osm"],
+    "name": ["google", "mock", "tomtom", "geoapify", "apple", "osm"],
+    "address": ["google", "mock", "tomtom", "geoapify", "apple", "osm"],
+    "city": ["google", "mock", "tomtom", "geoapify", "apple", "osm"],
+    "state": ["google", "mock", "tomtom", "geoapify", "apple", "osm"],
+    "zip": ["google", "mock", "tomtom", "geoapify", "apple", "osm"],
+    "phone": ["google", "mock", "tomtom", "geoapify", "osm"],
+    "website": ["google", "mock", "tomtom", "geoapify", "osm"],
+    "cuisine": ["google", "mock", "tomtom", "geoapify", "osm", "apple"],
+    "hours": ["google", "mock", "tomtom", "geoapify", "osm"],
 }
 
 
@@ -88,6 +91,8 @@ class Lead:
     google_place_id: str
     apple_place_id: str
     osm_id: str
+    geoapify_id: str
+    tomtom_id: str
     first_seen: str
     last_updated: str
 
@@ -98,7 +103,7 @@ class _Group:
 
     @property
     def anchor(self) -> sqlite3.Row:
-        for s in ("google", "mock", "apple", "osm"):
+        for s in ANCHOR_ORDER:
             if s in self.rows:
                 return self.rows[s]
         raise ValueError("empty group")
@@ -157,7 +162,7 @@ def _lead(g: _Group) -> Lead:
     if "mock" in g.rows:
         found = "SAMPLE"
     else:
-        found = " + ".join(SOURCE_LABELS[s] for s in ("google", "apple", "osm") if s in g.rows)
+        found = " + ".join(SOURCE_LABELS[s] for s in LABEL_ORDER if s in g.rows)
     present = list(g.rows.values())
     return Lead(
         name=_pick(g, "name"),
@@ -180,6 +185,8 @@ def _lead(g: _Group) -> Lead:
         google_place_id=gr["source_id"] if gr is not None else "",
         apple_place_id=ar["source_id"] if ar is not None else "",
         osm_id=orow["source_id"] if orow is not None else "",
+        geoapify_id=g.rows["geoapify"]["source_id"] if "geoapify" in g.rows else "",
+        tomtom_id=g.rows["tomtom"]["source_id"] if "tomtom" in g.rows else "",
         first_seen=min(r["first_seen"] for r in present)[:10],
         last_updated=max(r["last_seen"] for r in present)[:10],
     )

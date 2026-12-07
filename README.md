@@ -1,7 +1,7 @@
 # Phoenix POS lead collector
 
-Finds restaurants in Las Vegas using the **Google Places API** and **OpenStreetMap** (plus the
-**Apple Maps Server API** if you have an Apple Developer account), merges them, and writes one row per restaurant to **Google Sheets** (and a CSV). The sheet
+Finds restaurants in Las Vegas from free map APIs (**Geoapify**, **TomTom** and **OpenStreetMap**,
+with **Google Places** and **Apple Maps** as optional extras), merges them, and writes one row per restaurant to **Google Sheets** (and a CSV). The sheet
 has sales columns (Status, Assigned To, Last Contact, Next Step, Notes), so it works as a
 simple CRM until we move the data into a real one.
 
@@ -13,8 +13,8 @@ Proof of concept: restaurants only, Las Vegas only, free tiers only.
 sweep the area block by block  ->  store in data/leads.db  ->  merge sources  ->  CSV / Google Sheet
 ```
 
-1. **Sweep.** The area is covered with a grid of blocks (about 2 km for Google, 1 km for Apple,
-   8 km for OpenStreetMap, which returns everything in a block at once).
+1. **Sweep.** The area is covered with a grid of blocks (4 km for Geoapify and TomTom, 2 km for
+   Google, 1 km for Apple, 8 km for OpenStreetMap).
    Each block is searched for restaurants. Google returns at most 20 results per search, so a block
    that returns 20 is split into 4 smaller blocks and searched again, down to about 75 m. A block
    that is still full at that size (a casino food court, for example) gets one Text Search, which
@@ -47,6 +47,8 @@ sweep the area block by block  ->  store in data/leads.db  ->  merge sources  ->
 
 | Source | Free allowance | Catch |
 |---|---|---|
+| **Geoapify** (recommended) | 3,000 credits/day (1 credit per 20 restaurants found) | **No card.** Business use and storing results are allowed. OpenStreetMap-based data; credit "Powered by Geoapify" |
+| **TomTom** (recommended) | 2,500 searches/month, up to 100 restaurants each | **No card.** Usually has phone and website. TomTom calls the free tier an evaluation: check their terms before relying on it commercially |
 | Google Places, `--fields basic` (name, address, map link) | 5,000 searches/month | A billing account (card on file) is required even for free use |
 | Google Places, `--fields full` (+ phone, website, rating, hours, price) | 1,000 searches/month | Same |
 | OpenStreetMap (Overpass API) | Free, no key, no account, no card | Volunteer-mapped: misses some restaurants, phones often blank. The free public servers are sometimes overloaded; the tool tries mirrors, and if all are busy just run it again later |
@@ -73,7 +75,13 @@ py -3.12 -m venv .venv
 copy .env.example .env
 ```
 
-Then fill in `.env`:
+Then fill in `.env`. The two free sources need only a sign-up, no card:
+
+- **Geoapify:** sign up at [myprojects.geoapify.com](https://myprojects.geoapify.com), create a project, copy its API key into `GEOAPIFY_API_KEY`.
+- **TomTom:** sign up at [developer.tomtom.com](https://developer.tomtom.com), open the Dashboard, copy the API key into `TOMTOM_API_KEY`.
+- **OpenStreetMap** needs nothing.
+
+The rest is optional:
 
 1. **Google Places API key**
    - In [Google Cloud console](https://console.cloud.google.com/), create a project and attach a billing account.
@@ -108,6 +116,8 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m phoenix_leads collect --source all --area strip-downtown --dry-run
 
 # Real run: a small first test, then the rest of the area
+& $py -m phoenix_leads collect --source geoapify --area strip-downtown
+& $py -m phoenix_leads collect --source tomtom --area strip-downtown
 & $py -m phoenix_leads collect --source osm --area strip-downtown      # free, no key needed
 & $py -m phoenix_leads collect --source google --area strip-downtown --max-requests 50
 & $py -m phoenix_leads collect --source all --area strip-downtown
@@ -153,7 +163,7 @@ phoenix_leads/
   config.py          areas, categories, free-tier limits
   geo.py             grid blocks and distances
   scanner.py         block-by-block sweep with splitting and resume
-  sources/           google_places.py, openstreetmap.py, apple_maps.py, mock.py
+  sources/           geoapify.py, tomtom.py, openstreetmap.py, google_places.py, apple_maps.py, mock.py
   merge.py           combines Google, Apple and OpenStreetMap results into leads
   export.py          CSV + Google Sheets (keeps the sales columns)
   db.py              SQLite store, progress, usage counter
