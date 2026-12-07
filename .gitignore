@@ -1,0 +1,16 @@
+# Secrets: never commit these
+.env
+*.p8
+secrets/
+*service-account*.json
+credentials*.json
+
+# Collected data stays local (see README: storage terms)
+data/
+out/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

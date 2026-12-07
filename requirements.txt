@@ -1,0 +1,5 @@
+requests>=2.31
+PyJWT[crypto]>=2.8
+gspread>=6.0
+python-dotenv>=1.0
+pytest>=8.0
