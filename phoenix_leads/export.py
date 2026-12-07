@@ -3,7 +3,7 @@
 Re-running an export updates the data columns of rows already in the sheet,
 appends new restaurants at the bottom, and never touches Status / Assigned To /
 Last Contact / Next Step / Notes, extra columns the team added, or rows the team
-typed in by hand. Rows are matched by Google or Apple place ID.
+typed in by hand. Rows are matched by Google, Apple or OpenStreetMap ID.
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ SALES_COLUMNS = ["Status", "Assigned To", "Last Contact", "Next Step", "Notes"]
 COLUMNS = [
     "Name", "Phone", "Cuisine", "Address", "City", "ZIP", "Website", "Rating", "Reviews", "Price",
     *SALES_COLUMNS,
-    "Business Status", "Hours", "Google Maps", "Apple Maps", "Found On",
-    "Google Place ID", "Apple Place ID", "First Seen", "Last Updated",
+    "Business Status", "Hours", "Google Maps", "Apple Maps", "OpenStreetMap", "Found On",
+    "Google Place ID", "Apple Place ID", "OSM ID", "First Seen", "Last Updated",
 ]
 STATUS_OPTIONS = ["New", "Contacted", "Interested", "Demo Booked", "Won", "Lost", "Not a Fit"]
 _KEEP_FROM_SHEET = set(SALES_COLUMNS) | {"First Seen"}
@@ -45,9 +45,11 @@ def lead_to_row(lead: Lead) -> dict:
         "Hours": lead.hours,
         "Google Maps": lead.google_maps_url,
         "Apple Maps": lead.apple_maps_url,
+        "OpenStreetMap": lead.osm_url,
         "Found On": lead.found_on,
         "Google Place ID": lead.google_place_id,
         "Apple Place ID": lead.apple_place_id,
+        "OSM ID": lead.osm_id,
         "First Seen": lead.first_seen,
         "Last Updated": lead.last_updated,
     }
@@ -72,11 +74,14 @@ def merge_rows(existing_header: list[str], existing: list[dict], new_rows: list[
     out = [dict(r) for r in existing]
     by_gid = {r.get("Google Place ID"): i for i, r in enumerate(out) if r.get("Google Place ID")}
     by_aid = {r.get("Apple Place ID"): i for i, r in enumerate(out) if r.get("Apple Place ID")}
+    by_oid = {r.get("OSM ID"): i for i, r in enumerate(out) if r.get("OSM ID")}
     used: set[int] = set()
     for row in new_rows:
         idx = by_gid.get(row["Google Place ID"]) if row["Google Place ID"] else None
         if idx is None and row["Apple Place ID"]:
             idx = by_aid.get(row["Apple Place ID"])
+        if idx is None and row.get("OSM ID"):
+            idx = by_oid.get(row["OSM ID"])
         if idx is not None and idx not in used:
             used.add(idx)
             target = out[idx]

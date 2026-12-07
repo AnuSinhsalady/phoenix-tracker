@@ -1,7 +1,7 @@
 # Phoenix POS lead collector
 
-Finds restaurants in Las Vegas using the **Google Places API** and the **Apple Maps Server API**,
-merges the two, and writes one row per restaurant to **Google Sheets** (and a CSV). The sheet
+Finds restaurants in Las Vegas using the **Google Places API** and **OpenStreetMap** (plus the
+**Apple Maps Server API** if you have an Apple Developer account), merges them, and writes one row per restaurant to **Google Sheets** (and a CSV). The sheet
 has sales columns (Status, Assigned To, Last Contact, Next Step, Notes), so it works as a
 simple CRM until we move the data into a real one.
 
@@ -10,10 +10,11 @@ Proof of concept: restaurants only, Las Vegas only, free tiers only.
 ## How it works
 
 ```
-sweep the area block by block  ->  store in data/leads.db  ->  merge Google + Apple  ->  CSV / Google Sheet
+sweep the area block by block  ->  store in data/leads.db  ->  merge sources  ->  CSV / Google Sheet
 ```
 
-1. **Sweep.** The area is covered with a grid of blocks (about 2 km for Google, 1 km for Apple).
+1. **Sweep.** The area is covered with a grid of blocks (about 2 km for Google, 1 km for Apple,
+   8 km for OpenStreetMap, which returns everything in a block at once).
    Each block is searched for restaurants. Google returns at most 20 results per search, so a block
    that returns 20 is split into 4 smaller blocks and searched again, down to about 75 m. A block
    that is still full at that size (a casino food court, for example) gets one Text Search, which
@@ -21,8 +22,10 @@ sweep the area block by block  ->  store in data/leads.db  ->  merge Google + Ap
    gets searched, and busy parts get searched more finely.
 2. **Resume.** Progress is saved after every block. If a run stops (free-tier guard, Ctrl+C,
    quota), running the same command again continues where it left off.
-3. **Merge.** A Google result and an Apple result count as the same restaurant when they are within
-   about 100 m of each other and have matching names. Permanently closed places are left out.
+3. **Merge.** Results from different sources count as the same restaurant when they are within
+   about 100 m of each other and have matching names. Google's data wins where sources disagree;
+   OpenStreetMap fills in phone, website, hours and cuisine where Google has none. Permanently
+   closed places are left out.
 4. **Export.** Re-exporting updates the data columns, appends new restaurants at the bottom, and
    **never overwrites** the sales columns, extra columns the team added, or rows typed in by hand.
 
@@ -30,14 +33,15 @@ sweep the area block by block  ->  store in data/leads.db  ->  merge Google + Ap
 
 | Column | From | Notes |
 |---|---|---|
-| Name, Address, City, ZIP | Google + Apple | |
-| Cuisine | Google (Apple gives only "Restaurant") | e.g. "Thai Restaurant" |
-| Phone, Website, Rating, Reviews, Price, Hours | Google, `--fields full` only | Apple's API has no phone or website |
+| Name, Address, City, ZIP | all sources | |
+| Cuisine | Google, else OpenStreetMap | e.g. "Thai Restaurant" |
+| Phone, Website, Hours | Google (`--fields full`), else OpenStreetMap | Apple's API has no phone or website |
+| Rating, Reviews, Price | Google, `--fields full` only | |
 | Business Status | Google | Operational / Closed Temporarily |
-| Google Maps, Apple Maps | links | |
-| Found On | | Google, Apple, or Google + Apple |
+| Google Maps, Apple Maps, OpenStreetMap | links | |
+| Found On | | which sources found it, e.g. Google + OpenStreetMap |
 | Status, Assigned To, Last Contact, Next Step, Notes | the sales team | Status is a dropdown: New, Contacted, Interested, Demo Booked, Won, Lost, Not a Fit |
-| Google Place ID, Apple Place ID, First Seen, Last Updated | | used to match rows on re-export |
+| Google Place ID, Apple Place ID, OSM ID, First Seen, Last Updated | | used to match rows on re-export |
 
 ## Free tiers and what they cover
 
@@ -45,7 +49,8 @@ sweep the area block by block  ->  store in data/leads.db  ->  merge Google + Ap
 |---|---|---|
 | Google Places, `--fields basic` (name, address, map link) | 5,000 searches/month | A billing account (card on file) is required even for free use |
 | Google Places, `--fields full` (+ phone, website, rating, hours, price) | 1,000 searches/month | Same |
-| Apple Maps Server API | 25,000 calls/day | Needs an Apple Developer account with a Maps ID and key. Apple ties the quota to a Developer Program membership, which is a paid yearly program: check before paying |
+| OpenStreetMap (Overpass API) | Free, no key, no account, no card | Volunteer-mapped: misses some restaurants, phones often blank. The free public servers are sometimes overloaded; the tool tries mirrors, and if all are busy just run it again later |
+| Apple Maps Server API (optional) | 25,000 calls/day | Needs an Apple Developer account with a Maps ID and key. Apple ties the quota to a Developer Program membership, which is a paid yearly program: check before paying |
 
 Each search returns up to 20 restaurants. The tool **stops by itself** a little under each free
 allowance (950 of 1,000, 4,900 of 5,000, 24,000 of 25,000) unless you pass `--allow-paid`. It can
@@ -75,7 +80,7 @@ Then fill in `.env`:
    - Enable **Places API (New)**.
    - Create an API key under APIs & Services > Credentials. Restrict it to Places API (New).
    - Put it in `GOOGLE_PLACES_API_KEY`.
-2. **Apple Maps** (optional; Google alone works)
+2. **Apple Maps** (optional, needs a paid Apple Developer membership; skip it and the tool runs with Google + OpenStreetMap. OpenStreetMap needs no setup at all)
    - At [developer.apple.com/account](https://developer.apple.com/account), find your Team ID under Membership.
    - Create a Maps ID under Identifiers.
    - Create a key with the MapKit JS service configured for that Maps ID, and download the `.p8` file (you can download it only once).
@@ -103,6 +108,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m phoenix_leads collect --source all --area strip-downtown --dry-run
 
 # Real run: a small first test, then the rest of the area
+& $py -m phoenix_leads collect --source osm --area strip-downtown      # free, no key needed
 & $py -m phoenix_leads collect --source google --area strip-downtown --max-requests 50
 & $py -m phoenix_leads collect --source all --area strip-downtown
 
@@ -124,7 +130,7 @@ Run `export --sheet` when nobody is typing in the sheet: it rewrites the tab in 
 ## Adding cities or business types later
 
 - **Areas:** add a box to `AREAS` in `phoenix_leads/config.py` (south, west, north, east).
-- **Business types:** add an entry to `CATEGORIES` with the Google place type and the Apple category (e.g. `bar` / `Nightlife`).
+- **Business types:** add an entry to `CATEGORIES` with the Google place type, the Apple category and the OpenStreetMap tags (e.g. `bar` / `Nightlife` / `amenity=bar`).
 
 ## Before this becomes the real lead database
 
@@ -134,6 +140,8 @@ Run `export --sheet` when nobody is typing in the sheet: it rewrites the tab in 
   should read both terms before treating this sheet as a permanent database. The compliant pattern
   is to keep place IDs and re-fetch details when needed, or to use a source that allows storage,
   such as OpenStreetMap or a licensed lead list.
+- **OpenStreetMap credit.** OpenStreetMap data is free to keep and reuse under the ODbL licence, as long as
+  it is credited "(c) OpenStreetMap contributors". If the data is shared outside the company, keep that credit with it.
 - **Not yet tested against the live APIs.** Requests are built from the official docs and checked
   by unit tests with recorded-style responses. The first real run with keys is the live test. Watch
   the first few blocks of output.
@@ -145,8 +153,8 @@ phoenix_leads/
   config.py          areas, categories, free-tier limits
   geo.py             grid blocks and distances
   scanner.py         block-by-block sweep with splitting and resume
-  sources/           google_places.py, apple_maps.py, mock.py
-  merge.py           pairs Google + Apple results into leads
+  sources/           google_places.py, openstreetmap.py, apple_maps.py, mock.py
+  merge.py           combines Google, Apple and OpenStreetMap results into leads
   export.py          CSV + Google Sheets (keeps the sales columns)
   db.py              SQLite store, progress, usage counter
 tests/               unit tests (run: .\.venv\Scripts\python.exe -m pytest)

@@ -56,11 +56,15 @@ class Category:
     google_type: str      # Google Places "includedTypes" value
     apple_poi: str        # Apple Maps "includePoiCategories" value
     query: str            # free-text query word used by text searches
+    osm_tags: tuple[tuple[str, str], ...] = ()   # OpenStreetMap key=value tags
 
 
 # Restaurants only for now. To expand, add e.g. bars, cafes, salons here.
 CATEGORIES: dict[str, Category] = {
-    "restaurants": Category("restaurants", google_type="restaurant", apple_poi="Restaurant", query="restaurant"),
+    "restaurants": Category(
+        "restaurants", google_type="restaurant", apple_poi="Restaurant", query="restaurant",
+        osm_tags=(("amenity", "restaurant"), ("amenity", "fast_food")),
+    ),
 }
 
 

@@ -1,16 +1,36 @@
-"""Pairs Google and Apple results for the same restaurant into one lead."""
+"""Combines results from Google, Apple and OpenStreetMap for the same restaurant into one lead.
+
+Google results are the base. Apple and OpenStreetMap results are matched to them (and to
+each other) when they are within about 100 m and the names match; anything unmatched
+becomes its own lead. Google's data wins when sources disagree; OpenStreetMap fills in
+phone, website, hours and cuisine when Google has none.
+"""
 from __future__ import annotations
 
 import re
 import sqlite3
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
 from .geo import haversine_m
 
 STOP_WORDS = {"the", "restaurant", "restaurants", "and", "las", "vegas", "lv", "nv"}
 BUCKET = 500  # ~220 m lat buckets for the neighbour lookup
+SOURCE_LABELS = {"google": "Google", "apple": "Apple", "osm": "OpenStreetMap"}
+SECONDARY = ["apple", "osm"]   # matched onto the Google base, in this order
+# Field priority when sources disagree (first non-empty wins).
+PRIORITY = {
+    "name": ["google", "mock", "apple", "osm"],
+    "address": ["google", "mock", "apple", "osm"],
+    "city": ["google", "mock", "apple", "osm"],
+    "state": ["google", "mock", "apple", "osm"],
+    "zip": ["google", "mock", "apple", "osm"],
+    "phone": ["google", "mock", "osm"],
+    "website": ["google", "mock", "osm"],
+    "cuisine": ["google", "mock", "osm", "apple"],
+    "hours": ["google", "mock", "osm"],
+}
 
 
 def normalize_name(name: str) -> str:
@@ -63,80 +83,103 @@ class Lead:
     hours: str
     google_maps_url: str
     apple_maps_url: str
+    osm_url: str
     found_on: str
     google_place_id: str
     apple_place_id: str
+    osm_id: str
     first_seen: str
     last_updated: str
 
 
+@dataclass
+class _Group:
+    rows: dict[str, sqlite3.Row] = field(default_factory=dict)   # source -> row
+
+    @property
+    def anchor(self) -> sqlite3.Row:
+        for s in ("google", "mock", "apple", "osm"):
+            if s in self.rows:
+                return self.rows[s]
+        raise ValueError("empty group")
+
+
 def build_leads(rows: list[sqlite3.Row], include_closed: bool = False) -> list[Lead]:
-    """Turn stored places into one lead per restaurant, Google and Apple combined."""
-    google = [r for r in rows if r["source"] in ("google", "mock")]
-    apple = [r for r in rows if r["source"] == "apple"]
-
+    """Turn stored places into one lead per restaurant, all sources combined."""
+    groups = [_Group({r["source"]: r}) for r in rows if r["source"] in ("google", "mock")]
     buckets: dict[tuple[int, int], list[int]] = {}
-    for i, g in enumerate(google):
-        buckets.setdefault((round(g["lat"] * BUCKET), round(g["lng"] * BUCKET)), []).append(i)
 
-    matched_google: dict[int, sqlite3.Row] = {}
-    apple_only: list[sqlite3.Row] = []
-    for a in apple:
-        by, bx = round(a["lat"] * BUCKET), round(a["lng"] * BUCKET)
-        best, best_score = None, 0.0
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                for i in buckets.get((by + dy, bx + dx), []):
-                    if i in matched_google:
-                        continue
-                    g = google[i]
-                    s = is_same_place(a["name"], a["lat"], a["lng"], g["name"], g["lat"], g["lng"])
-                    if s > best_score:
-                        best, best_score = i, s
-        if best is None:
-            apple_only.append(a)
-        else:
-            matched_google[best] = a
+    def index(i: int) -> None:
+        a = groups[i].anchor
+        buckets.setdefault((round(a["lat"] * BUCKET), round(a["lng"] * BUCKET)), []).append(i)
 
-    leads: list[Lead] = []
-    for i, g in enumerate(google):
-        a = matched_google.get(i)
-        leads.append(_lead(g, a))
-    for a in apple_only:
-        leads.append(_lead(None, a))
+    for i in range(len(groups)):
+        index(i)
 
+    for source in SECONDARY:
+        for r in (r for r in rows if r["source"] == source):
+            by, bx = round(r["lat"] * BUCKET), round(r["lng"] * BUCKET)
+            best, best_score = None, 0.0
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    for i in buckets.get((by + dy, bx + dx), []):
+                        g = groups[i]
+                        if source in g.rows:
+                            continue   # one row per source per lead
+                        a = g.anchor
+                        s = is_same_place(r["name"], r["lat"], r["lng"], a["name"], a["lat"], a["lng"])
+                        if s > best_score:
+                            best, best_score = i, s
+            if best is None:
+                groups.append(_Group({source: r}))
+                index(len(groups) - 1)
+            else:
+                groups[best].rows[source] = r
+
+    leads = [_lead(g) for g in groups]
     if not include_closed:
         leads = [l for l in leads if l.business_status.lower() != "closed permanently"]
     leads.sort(key=lambda l: (l.zip, l.name.lower()))
     return leads
 
 
-def _lead(g: sqlite3.Row | None, a: sqlite3.Row | None) -> Lead:
-    src = g if g is not None else a
-    found = "Google + Apple" if g is not None and a is not None else ("Apple" if g is None else "Google")
-    if g is not None and g["source"] == "mock":
+def _pick(g: _Group, column: str) -> str:
+    for s in PRIORITY[column]:
+        r = g.rows.get(s)
+        if r is not None and r[column]:
+            return r[column]
+    return ""
+
+
+def _lead(g: _Group) -> Lead:
+    gr = g.rows.get("google") or g.rows.get("mock")
+    ar, orow = g.rows.get("apple"), g.rows.get("osm")
+    if "mock" in g.rows:
         found = "SAMPLE"
-    first_seen = min(r["first_seen"] for r in (g, a) if r is not None)
-    last_seen = max(r["last_seen"] for r in (g, a) if r is not None)
+    else:
+        found = " + ".join(SOURCE_LABELS[s] for s in ("google", "apple", "osm") if s in g.rows)
+    present = list(g.rows.values())
     return Lead(
-        name=src["name"] or "",
-        cuisine=src["cuisine"] or "",
-        phone=(g["phone"] if g is not None else "") or "",
-        website=(g["website"] if g is not None else "") or "",
-        address=src["address"] or (a["address"] if a is not None else "") or "",
-        city=src["city"] or (a["city"] if a is not None else "") or "",
-        state=src["state"] or (a["state"] if a is not None else "") or "",
-        zip=src["zip"] or (a["zip"] if a is not None else "") or "",
-        rating=g["rating"] if g is not None else None,
-        rating_count=g["rating_count"] if g is not None else None,
-        price_level=(g["price_level"] if g is not None else "") or "",
-        business_status=(g["business_status"] if g is not None else "") or "",
-        hours=(g["hours"] if g is not None else "") or "",
-        google_maps_url=(g["maps_url"] if g is not None else "") or "",
-        apple_maps_url=(a["maps_url"] if a is not None else "") or "",
+        name=_pick(g, "name"),
+        cuisine=_pick(g, "cuisine"),
+        phone=_pick(g, "phone"),
+        website=_pick(g, "website"),
+        address=_pick(g, "address"),
+        city=_pick(g, "city"),
+        state=_pick(g, "state"),
+        zip=_pick(g, "zip"),
+        rating=gr["rating"] if gr is not None else None,
+        rating_count=gr["rating_count"] if gr is not None else None,
+        price_level=(gr["price_level"] if gr is not None else "") or "",
+        business_status=(gr["business_status"] if gr is not None else "") or "",
+        hours=_pick(g, "hours"),
+        google_maps_url=(gr["maps_url"] if gr is not None else "") or "",
+        apple_maps_url=(ar["maps_url"] if ar is not None else "") or "",
+        osm_url=(orow["maps_url"] if orow is not None else "") or "",
         found_on=found,
-        google_place_id=g["source_id"] if g is not None else "",
-        apple_place_id=a["source_id"] if a is not None else "",
-        first_seen=first_seen[:10],
-        last_updated=last_seen[:10],
+        google_place_id=gr["source_id"] if gr is not None else "",
+        apple_place_id=ar["source_id"] if ar is not None else "",
+        osm_id=orow["source_id"] if orow is not None else "",
+        first_seen=min(r["first_seen"] for r in present)[:10],
+        last_updated=max(r["last_seen"] for r in present)[:10],
     )

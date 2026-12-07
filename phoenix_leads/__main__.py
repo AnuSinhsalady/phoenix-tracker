@@ -37,6 +37,9 @@ def make_source(name: str, args, area):
             sys.exit(f"Apple private key not found at {key_path}")
         from .sources.apple_maps import AppleMapsSource
         return AppleMapsSource(team, kid, key_path, category)
+    if name == "osm":
+        from .sources.openstreetmap import OpenStreetMapSource
+        return OpenStreetMapSource(category)
     if name == "mock":
         from .sources.mock import MockSource
         return MockSource(area)
@@ -54,7 +57,7 @@ def cmd_areas(args) -> None:
 
 def cmd_collect(args) -> None:
     area = AREAS[args.area]
-    sources = ["google", "apple"] if args.source == "all" else [args.source]
+    sources = ["google", "osm", "apple"] if args.source == "all" else [args.source]
     if args.source == "mock" and not args.db:
         args.db = str(config.DEMO_DB)   # never mix sample rows into the real database
         print(f"mock source: using the demo database {args.db}")
@@ -63,7 +66,9 @@ def cmd_collect(args) -> None:
         from .sources.apple_maps import AppleMapsSource
         from .sources.google_places import GooglePlacesSource
         from .sources.mock import MockSource
-        classes = {"google": GooglePlacesSource, "apple": AppleMapsSource, "mock": MockSource}
+        from .sources.openstreetmap import OpenStreetMapSource
+        classes = {"google": GooglePlacesSource, "apple": AppleMapsSource, "osm": OpenStreetMapSource,
+                   "mock": MockSource}
         for name in sources:
             size = classes[name].start_cell_m
             cells = grid(area, size)
@@ -134,8 +139,10 @@ def cmd_export(args) -> None:
         a = AREAS[args.area]
         rows = [r for r in rows if a.south <= r["lat"] <= a.north and a.west <= r["lng"] <= a.east]
     leads = build_leads(rows, include_closed=args.include_closed)
-    both = sum(l.found_on == "Google + Apple" for l in leads)
-    print(f"{len(leads)} leads ({both} found on both Google and Apple).")
+    from collections import Counter
+    by_source = Counter(l.found_on for l in leads)
+    detail = ", ".join(f"{n} {label}" for label, n in by_source.most_common())
+    print(f"{len(leads)} leads ({detail}).")
 
     csv_path = Path(args.csv) if args.csv else config.DEFAULT_CSV
     n = write_csv(leads, csv_path)
@@ -171,7 +178,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("areas", help="list the areas and business categories you can sweep").set_defaults(func=cmd_areas)
 
     c = sub.add_parser("collect", help="sweep an area and store what each source finds")
-    c.add_argument("--source", choices=["google", "apple", "all", "mock"], default="all")
+    c.add_argument("--source", choices=["google", "osm", "apple", "all", "mock"], default="all",
+                   help="all = Google + OpenStreetMap + Apple (any source without keys is skipped)")
     c.add_argument("--area", choices=list(AREAS), default="strip-downtown")
     c.add_argument("--category", choices=list(CATEGORIES), default="restaurants")
     c.add_argument("--fields", choices=["basic", "full"], default="full",
@@ -196,7 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.set_defaults(func=cmd_export)
 
     r = sub.add_parser("reset-sweep", help="forget a sweep's progress so it starts over (places are kept)")
-    r.add_argument("--source", choices=["google", "apple", "mock"], required=True)
+    r.add_argument("--source", choices=["google", "osm", "apple", "mock"], required=True)
     r.add_argument("--area", choices=list(AREAS), required=True)
     r.add_argument("--category", choices=list(CATEGORIES), default="restaurants")
     r.add_argument("--fields", choices=["basic", "full"], default="full")
