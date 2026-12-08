@@ -115,3 +115,17 @@ def test_same_source_listing_a_place_twice_is_folded(store):
     ])
     leads = build_leads(store.places())
     assert len(leads) == 2 and sorted(l.found_on for l in leads) == ["Geoapify", "TomTom + Geoapify"]
+
+
+def test_chains_are_flagged_by_brand_or_repeat_name(store):
+    import json as _json
+    branded = Place("tomtom", "t1", "Olive Garden", 36.10, -115.10,
+                    raw={"poi": {"name": "Olive Garden", "brands": [{"name": "Olive Garden"}]}})
+    repeats = [Place("tomtom", f"r{i}", "Roberto's Taco Shop", 36.10 + i * 0.05, -115.20) for i in range(3)]
+    indie = Place("tomtom", "i1", "Luv-It Frozen Custard", 36.1515, -115.1516)
+    two_spot = [Place("tomtom", f"d{i}", "Tiny Local Diner", 36.20 + i * 0.05, -115.30) for i in range(2)]
+    _store_places(store, [branded, *repeats, indie, *two_spot])
+    leads = build_leads(store.places())
+    chain = {l.name: l.chain for l in leads}
+    assert chain["Olive Garden"] and chain["Roberto's Taco Shop"]
+    assert not chain["Luv-It Frozen Custard"] and not chain["Tiny Local Diner"]   # 2 spots = still local

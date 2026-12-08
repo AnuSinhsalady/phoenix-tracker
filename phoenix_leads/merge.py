@@ -7,8 +7,10 @@ phone, website, hours and cuisine when Google has none.
 """
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
+from collections import Counter
 import unicodedata
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
@@ -94,6 +96,7 @@ class Lead:
     osm_id: str
     geoapify_id: str
     tomtom_id: str
+    chain: bool
     first_seen: str
     last_updated: str
 
@@ -149,12 +152,31 @@ def build_leads(rows: list[sqlite3.Row], include_closed: bool = False) -> list[L
                 groups.append(_Group({source: r}))
                 index(len(groups) - 1)
 
-    leads = [_lead(g) for g in groups]
+    # A chain: either source tags a brand, or the same name appears at CHAIN_MIN_LOCATIONS+ places.
+    name_counts = Counter(normalize_name(g.anchor["name"]) for g in groups)
+    leads = [_lead(g, name_counts) for g in groups]
     leads = [l for l in leads if zip_fits_state(l.zip, l.state)]
     if not include_closed:
         leads = [l for l in leads if l.business_status.lower() != "closed permanently"]
     leads.sort(key=lambda l: (l.zip, l.name.lower()))
     return leads
+
+
+CHAIN_MIN_LOCATIONS = 3
+
+
+def has_brand(row: sqlite3.Row) -> bool:
+    """True when the source itself says this place belongs to a brand (chain)."""
+    try:
+        raw = json.loads(row["raw"] or "{}")
+    except ValueError:
+        return False
+    if row["source"] == "tomtom":
+        return bool((raw.get("poi") or {}).get("brands"))
+    if row["source"] in ("geoapify", "osm"):
+        tags = ((raw.get("datasource") or {}).get("raw") or {}) if row["source"] == "geoapify" else (raw.get("tags") or {})
+        return bool(tags.get("brand") or tags.get("brand:wikidata"))
+    return False
 
 
 def zip_fits_state(zip_code: str, state: str) -> bool:
@@ -172,7 +194,7 @@ def _pick(g: _Group, column: str) -> str:
     return ""
 
 
-def _lead(g: _Group) -> Lead:
+def _lead(g: _Group, name_counts: Counter | None = None) -> Lead:
     gr = g.rows.get("google") or g.rows.get("mock")
     ar, orow = g.rows.get("apple"), g.rows.get("osm")
     if "mock" in g.rows:
@@ -203,6 +225,8 @@ def _lead(g: _Group) -> Lead:
         osm_id=orow["source_id"] if orow is not None else "",
         geoapify_id=g.rows["geoapify"]["source_id"] if "geoapify" in g.rows else "",
         tomtom_id=g.rows["tomtom"]["source_id"] if "tomtom" in g.rows else "",
+        chain=any(has_brand(r) for r in present)
+        or (name_counts or {}).get(normalize_name(g.anchor["name"]), 1) >= CHAIN_MIN_LOCATIONS,
         first_seen=min(r["first_seen"] for r in present)[:10],
         last_updated=max(r["last_seen"] for r in present)[:10],
     )

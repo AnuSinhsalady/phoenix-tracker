@@ -17,7 +17,7 @@ SALES_COLUMNS = ["Status", "Assigned To", "Last Contact", "Next Step", "Notes"]
 COLUMNS = [
     "Name", "Phone", "Cuisine", "Address", "City", "ZIP", "Website", "Rating", "Reviews", "Price",
     *SALES_COLUMNS,
-    "Business Status", "Hours", "Google Maps", "Apple Maps", "OpenStreetMap", "Found On",
+    "Chain", "Business Status", "Hours", "Google Maps", "Apple Maps", "OpenStreetMap", "Found On",
     "Google Place ID", "Apple Place ID", "OSM ID", "Geoapify ID", "TomTom ID", "First Seen", "Last Updated",
 ]
 STATUS_OPTIONS = ["New", "Contacted", "Interested", "Demo Booked", "Won", "Lost", "Not a Fit"]
@@ -41,6 +41,7 @@ def lead_to_row(lead: Lead) -> dict:
         "Last Contact": "",
         "Next Step": "",
         "Notes": "",
+        "Chain": "Yes" if lead.chain else "No",
         "Business Status": lead.business_status,
         "Hours": lead.hours,
         "Google Maps": lead.google_maps_url,

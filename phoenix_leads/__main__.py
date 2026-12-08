@@ -153,6 +153,10 @@ def cmd_export(args) -> None:
         a = AREAS[args.area]
         rows = [r for r in rows if a.south <= r["lat"] <= a.north and a.west <= r["lng"] <= a.east]
     leads = build_leads(rows, include_closed=args.include_closed)
+    chains = sum(l.chain for l in leads)
+    if not args.include_chains:
+        leads = [l for l in leads if not l.chain]
+        print(f"Left out {chains} chain locations (use --include-chains to keep them).")
     from collections import Counter
     by_source = Counter(l.found_on for l in leads)
     detail = ", ".join(f"{n} {label}" for label, n in by_source.most_common())
@@ -215,6 +219,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--sheet", action="store_true", help="also update the Google Sheet in .env")
     e.add_argument("--tab", default="Leads", help="sheet tab name (default Leads)")
     e.add_argument("--include-closed", action="store_true", help="keep permanently closed places")
+    e.add_argument("--include-chains", action="store_true",
+                   help="keep chain restaurants (default: independent restaurants only)")
     e.set_defaults(func=cmd_export)
 
     r = sub.add_parser("reset-sweep", help="forget a sweep's progress so it starts over (places are kept)")
