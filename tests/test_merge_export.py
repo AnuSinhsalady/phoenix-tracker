@@ -121,11 +121,33 @@ def test_chains_are_flagged_by_brand_or_repeat_name(store):
     import json as _json
     branded = Place("tomtom", "t1", "Olive Garden", 36.10, -115.10,
                     raw={"poi": {"name": "Olive Garden", "brands": [{"name": "Olive Garden"}]}})
-    repeats = [Place("tomtom", f"r{i}", "Roberto's Taco Shop", 36.10 + i * 0.05, -115.20) for i in range(3)]
+    repeats = [Place("tomtom", f"r{i}", "Roberto's Taco Shop", 36.10 + i * 0.05, -115.20) for i in range(5)]
     indie = Place("tomtom", "i1", "Luv-It Frozen Custard", 36.1515, -115.1516)
-    two_spot = [Place("tomtom", f"d{i}", "Tiny Local Diner", 36.20 + i * 0.05, -115.30) for i in range(2)]
+    two_spot = [Place("tomtom", f"d{i}", "Tiny Local Diner", 36.20 + i * 0.05, -115.30) for i in range(4)]
     _store_places(store, [branded, *repeats, indie, *two_spot])
     leads = build_leads(store.places())
     chain = {l.name: l.chain for l in leads}
     assert chain["Olive Garden"] and chain["Roberto's Taco Shop"]
-    assert not chain["Luv-It Frozen Custard"] and not chain["Tiny Local Diner"]   # 2 spots = still local
+    assert not chain["Luv-It Frozen Custard"] and not chain["Tiny Local Diner"]   # 4 spots = still a local group
+
+
+def test_chapels_banquet_halls_and_event_planners_are_dropped(store):
+    banquet = {"poi": {"categorySet": [{"id": 7315146}]}}
+    _store_places(store, [
+        Place("tomtom", "t1", "Little Chapel on the Corner", 36.10, -115.10),
+        Place("tomtom", "t2", "Sktch Events", 36.11, -115.10),
+        Place("tomtom", "t3", "Number One Escape Room", 36.12, -115.10, raw=banquet),   # banquet category only
+        Place("tomtom", "t4", "Imperio", 36.13, -115.10, raw=banquet),
+        Place("geoapify", "g4", "Imperio", 36.13, -115.1001),   # also a restaurant on OpenStreetMap: keep
+        Place("tomtom", "t5", "Albo Pizza", 36.14, -115.10, raw={"poi": {"categorySet": [{"id": 7315025}]}}),
+    ])
+    assert sorted(l.name for l in build_leads(store.places())) == ["Albo Pizza", "Imperio"]
+
+
+def test_same_name_and_phone_merge_even_when_pins_are_apart(store):
+    _store_places(store, [
+        Place("tomtom", "t1", "McCall's Heartland Grill", 36.1470, -115.1560, phone="+1 702-380-7790"),
+        Place("geoapify", "g1", "McCall’s Heartland Grill", 36.1486, -115.1555, phone="(702) 380-7790"),  # ~180 m
+        Place("geoapify", "g2", "McCall's Heartland Grill", 36.1520, -115.1555, phone="(702) 380-7790"),  # ~560 m
+    ])
+    assert sorted(l.found_on for l in build_leads(store.places())) == ["Geoapify", "TomTom + Geoapify"]
