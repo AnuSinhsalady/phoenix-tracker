@@ -1,9 +1,23 @@
 // Bootstrap 6 ships as an ES module with no window.bootstrap global: import classes from the same CDN file.
 const BS_URL = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js";
 
-// Shared helpers for the Phoenix POS CRM mockups (Bootstrap 5, no build step).
+// Shared helpers for the Phoenix POS CRM mockups (Bootstrap 6, no build step).
 const D = window.CRM;
 const NOW = new Date(D.generated);
+const ME = "Victor";   // the signed-in user in the mockup
+
+// Dark is the default, like the Phoenix POS app. The moon button switches and remembers the choice.
+document.documentElement.dataset.bsTheme = localStorage.getItem("px-theme") || "dark";
+
+// "All Leads / My Leads" switch in the top bar. Pages with data-scope="off" (one restaurant, import) ignore it.
+const SCOPE = localStorage.getItem("px-scope") || "all";
+D.allLeads = D.leads;
+if (SCOPE === "mine" && !document.body.dataset.scope) {
+  const mine = new Set(D.leads.filter(l => l.assigned === ME).map(l => l.id));
+  D.leads = D.leads.filter(l => mine.has(l.id));
+  D.messages = D.messages.filter(m => mine.has(m.lead_id));
+  D.activities = D.activities.filter(a => mine.has(a.lead_id));
+}
 
 const STATUS_COLORS = {
   "New": "secondary", "Contacted": "info", "Interested": "primary", "Demo Booked": "warning",
@@ -20,10 +34,10 @@ const ACT_ICONS = {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-function statusBadge(s) { return `<span class="badge theme-${STATUS_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
-function msgBadge(s) { return `<span class="badge theme-${MSG_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
+function statusBadge(s) { return `<span class="badge badge-subtle theme-${STATUS_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
+function msgBadge(s) { return `<span class="badge badge-subtle theme-${MSG_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
 function chIcon(ch) { return ch === "sms" ? '<i class="bi bi-chat-dots" title="Text"></i>' : '<i class="bi bi-envelope" title="Email"></i>'; }
-function lead(id) { return D.leads.find(l => l.id === Number(id)); }
+function lead(id) { return D.allLeads.find(l => l.id === Number(id)); }
 function fmt(t) {
   if (!t) return "";
   const d = new Date(t);
@@ -47,7 +61,6 @@ function toast(text) {
   }
   const el = document.createElement("div");
   el.className = "toast";
-  el.dataset.bsTheme = "dark";
   el.setAttribute("role", "status");
   el.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body">${esc(text)}</div>
     <button type="button" class="btn-close me-3 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
@@ -55,37 +68,55 @@ function toast(text) {
   import(BS_URL).then(({ Toast }) => new Toast(el, { delay: 3500 }).show());
 }
 
-// Navbar + sample-data banner on every page. <body data-page="leads"> marks the active link.
+// Top bar + floating bottom tab bar, laid out like the Phoenix POS app. <body data-page="leads"> marks the active tab.
 function layout() {
   const page = document.body.dataset.page;
-  const links = [
+  const tabs = [
     ["index.html", "dashboard", "speedometer2", "Dashboard"],
     ["leads.html", "leads", "shop", "Leads"],
     ["outreach.html", "outreach", "send", "Outreach"],
     ["import.html", "import", "upload", "Import"],
   ];
-  const nav = document.createElement("nav");
-  nav.className = "navbar md:navbar-expand bg-1";
-  nav.dataset.bsTheme = "dark";
-  nav.innerHTML = `<div class="container-fluid">
-    <a class="navbar-brand fw-semibold" href="index.html"><i class="bi bi-fire fg-warning"></i> Phoenix POS <span class="fw-light">CRM</span></a>
-    <button class="btn-icon navbar-toggler" type="button" data-bs-toggle="drawer" data-bs-target="#navDrawer" aria-controls="navDrawer" aria-label="Open menu">
-      <span class="navbar-toggler-icon" aria-hidden="true"></span></button>
-    <dialog class="drawer drawer-end" id="navDrawer" aria-labelledby="navDrawerLabel">
-      <div class="drawer-header"><h5 class="drawer-title" id="navDrawerLabel">Menu</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button></div>
-      <div class="drawer-body">
-      <ul class="nav navbar-nav me-auto">${links.map(([href, key, icon, label]) =>
-        `<li class="nav-item"><a class="nav-link ${key === page ? "active" : ""}" ${key === page ? 'aria-current="page"' : ""} href="${href}"><i class="bi bi-${icon}"></i> ${label}</a></li>`).join("")}
-      </ul>
-      <span class="navbar-text small"><i class="bi bi-person-circle"></i> Signed in as Victor</span>
-      </div>
-    </dialog></div>`;
-  const banner = document.createElement("div");
-  banner.className = "alert theme-warning rounded-0 py-1 mb-0 small text-center";
-  banner.innerHTML = '<div class="w-100"><i class="bi bi-cone-striped"></i> <strong>Mockup.</strong> Restaurants are real (from our map sweep); statuses, emails, messages and activity are made up. Nothing is sent.</div>';
-  document.body.prepend(banner);
-  document.body.prepend(nav);
+  const dark = document.documentElement.dataset.bsTheme === "dark";
+  const top = document.createElement("header");
+  top.className = "px-topbar";
+  top.innerHTML = `
+    <a class="px-brand" href="index.html"><span class="px-logo" aria-hidden="true"><i class="bi bi-fire"></i></span>
+      <span>Phoenix POS <small>CRM</small></span></a>
+    <div class="px-seg" role="group" aria-label="Which leads">
+      <button type="button" data-scope="all" class="${SCOPE === "all" ? "active" : ""}">All Leads</button>
+      <button type="button" data-scope="mine" class="${SCOPE === "mine" ? "active" : ""}">My Leads</button>
+    </div>
+    <div class="px-right">
+      <span class="px-chip warn" title="Restaurants are real (from our map sweep); statuses, emails, messages and activity are made up. Nothing is sent.">
+        <i class="bi bi-exclamation-triangle"></i> Mockup · sample data</span>
+      <span class="px-chip"><i class="bi bi-person-circle"></i> ${ME}</span>
+      <button type="button" class="px-iconbtn" id="themeBtn" aria-label="Switch to ${dark ? "light" : "dark"} mode">
+        <i class="bi bi-${dark ? "moon" : "sun"}"></i></button>
+    </div>`;
+  const dock = document.createElement("nav");
+  dock.className = "px-dock";
+  dock.setAttribute("aria-label", "Main");
+  dock.innerHTML = tabs.map(([href, key, icon, label]) =>
+    `<a href="${href}" class="${key === page ? "active" : ""}" ${key === page ? 'aria-current="page"' : ""}><i class="bi bi-${icon}"></i>${label}</a>`).join("") +
+    `<button type="button" data-bs-toggle="menu" data-bs-placement="top-end" aria-expanded="false"><i class="bi bi-three-dots"></i>More</button>
+     <div class="menu">
+       <h6 class="menu-header">Signed in as ${ME}</h6>
+       <a class="menu-item" href="#" onclick="toast('Mockup: settings are not built yet'); return false;"><i class="bi bi-gear"></i> Settings</a>
+       <a class="menu-item" href="#" onclick="toast('Mockup: templates are not built yet'); return false;"><i class="bi bi-file-text"></i> Email & text templates</a>
+       <hr class="menu-divider">
+       <a class="menu-item" href="#" onclick="toast('Mockup: nobody is really signed in'); return false;"><i class="bi bi-box-arrow-right"></i> Sign out</a>
+     </div>`;
+  document.body.prepend(top);
+  document.body.appendChild(dock);
+  top.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => {
+    localStorage.setItem("px-scope", b.dataset.scope);
+    location.reload();
+  });
+  top.querySelector("#themeBtn").onclick = () => {
+    localStorage.setItem("px-theme", dark ? "light" : "dark");
+    location.reload();
+  };
 }
 document.addEventListener("DOMContentLoaded", layout);
 

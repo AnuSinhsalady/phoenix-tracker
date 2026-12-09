@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,10 +7,11 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
 </head>
-<body class="bg-2" data-page="import">
+<body class="bg-2" data-page="import" data-scope="off">
 <main class="container py-7" style="max-width:960px">
-  <h1 class="h3 mb-5">Import leads</h1>
+  <div class="px-pagehead"><div><h1>Import leads</h1><p>Bring in restaurants from an Excel or CSV file, or straight from the Google Sheet.</p></div></div>
 
   <ul class="nav nav-pills nav-justified mb-7 small" id="steps">
     <li class="nav-item"><span class="nav-link active">1. Choose file</span></li>
@@ -42,7 +43,7 @@
   <!-- step 2 -->
   <section data-step="2" class="d-none">
     <div class="card">
-      <div class="card-header"><span class="fw-semibold">Match columns</span> <span class="small fg-secondary">· leads.xlsx, 5,071 rows. Matched automatically, change any that look wrong.</span></div>
+      <div class="card-header"><span><i class="bi bi-arrow-left-right"></i>Match columns</span> <span class="small fg-secondary">· leads.xlsx, 5,071 rows. Matched automatically, change any that look wrong.</span></div>
       <div class="table-responsive"><table class="table align-middle mb-0">
         <thead class=""><tr><th>Column in your file</th><th>Example</th><th>CRM field</th></tr></thead>
         <tbody id="mapRows"></tbody>
@@ -62,7 +63,7 @@
       <div class="md:col-4"><div class="card text-center"><div class="card-body"><div class="fs-3xl fg-warning">12</div><div class="small">possible duplicates: skipped unless you tick them</div></div></div></div>
     </div>
     <div class="card">
-      <div class="card-header fw-semibold">Preview (first 12 rows)</div>
+      <div class="card-header"><i class="bi bi-eye"></i>Preview (first 12 rows)</div>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0">
         <thead class=""><tr><th>Import?</th><th>Restaurant</th><th>Phone</th><th>Address</th><th>What happens</th></tr></thead>
         <tbody id="preview"></tbody>
@@ -114,9 +115,9 @@
 
   const kinds = ["new", "new", "update", "new", "dupe", "new", "new", "update", "new", "new", "new", "update"];
   const LABEL = {
-    new: '<span class="badge theme-success">New lead</span>',
-    update: '<span class="badge theme-primary">Update details</span> <span class="small fg-secondary">status &amp; notes kept</span>',
-    dupe: '<span class="badge theme-warning">Possible duplicate</span> <span class="small fg-secondary">same phone as another lead</span>',
+    new: '<span class="badge badge-subtle theme-success">New lead</span>',
+    update: '<span class="badge badge-subtle theme-primary">Update details</span> <span class="small fg-secondary">status &amp; notes kept</span>',
+    dupe: '<span class="badge badge-subtle theme-warning">Possible duplicate</span> <span class="small fg-secondary">same phone as another lead</span>',
   };
   document.getElementById("preview").innerHTML = D.leads.slice(40, 52).map((l, i) => `<tr>
     <td><input type="checkbox" class="check" ${kinds[i] !== "dupe" ? "checked" : ""}></td>

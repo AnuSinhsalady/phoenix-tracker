@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,17 +7,18 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
 </head>
-<body class="bg-2" data-page="leads">
+<body class="bg-2" data-page="leads" data-scope="off">
 <main class="container-fluid py-7 md:px-7">
   <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-3">
     <li class="breadcrumb-item"><a class="breadcrumb-link" href="leads.html">Leads</a></li><li class="breadcrumb-divider"></li><li class="breadcrumb-item" aria-current="page"><a class="breadcrumb-link active" id="crumb"></a></li>
   </ol></nav>
 
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-5 mb-5">
+  <div class="px-pagehead">
     <div>
-      <h1 class="h3 mb-1" id="name"></h1>
-      <div class="fg-secondary" id="sub"></div>
+      <h1 id="name"></h1>
+      <p id="sub"></p>
     </div>
     <div class="d-flex gap-3 flex-wrap">
       <select class="form-control form-control-sm w-auto" id="status"></select>
@@ -30,16 +31,16 @@
   <div class="row g-5">
     <div class="lg:col-4">
       <div class="card mb-5">
-        <div class="card-header fw-semibold">Contact</div>
+        <div class="card-header"><i class="bi bi-person-lines-fill"></i>Contact</div>
         <ul class="list-group list-group-flush" id="contact"></ul>
       </div>
       <div class="card mb-5">
-        <div class="card-header fw-semibold">Permission to contact</div>
+        <div class="card-header"><i class="bi bi-shield-check"></i>Permission to contact</div>
         <ul class="list-group list-group-flush" id="consent"></ul>
         <div class="card-footer small fg-secondary">Texts go only to restaurants that said yes to texts. Every message includes a way to opt out.</div>
       </div>
       <div class="card">
-        <div class="card-header fw-semibold">Next step</div>
+        <div class="card-header"><i class="bi bi-signpost"></i>Next step</div>
         <div class="card-body align-items-start">
           <input class="form-control form-control-sm w-100" id="nextStep" placeholder="e.g. Call back Thursday">
           <button class="btn-outline theme-primary btn-sm" onclick="toast('Mockup: next step saved')">Save</button>
@@ -96,7 +97,7 @@
 
       <div class="card">
         <div class="card-header fw-semibold d-flex flex-row align-items-center justify-content-between">
-          <span>Activity</span><span class="small fg-secondary" id="actCount"></span>
+          <span><i class="bi bi-clock-history"></i>Activity</span><span class="badge badge-subtle theme-primary" id="actCount"></span>
         </div>
         <div class="card-body"><ul class="timeline" id="timeline"></ul></div>
       </div>
@@ -138,9 +139,9 @@
   function consent() {
     $("consent").innerHTML = `
       <li class="list-group-item d-flex justify-content-between"><span><i class="bi bi-envelope"></i> Email</span>
-        ${L.do_not_contact ? '<span class="badge theme-danger">Unsubscribed</span>' : '<span class="badge theme-success">OK (business address)</span>'}</li>
+        ${L.do_not_contact ? '<span class="badge badge-subtle theme-danger">Unsubscribed</span>' : '<span class="badge badge-subtle theme-success">OK (business address)</span>'}</li>
       <li class="list-group-item d-flex justify-content-between align-items-center"><span><i class="bi bi-chat-dots"></i> Texts</span>
-        ${L.sms_consent ? `<span class="badge theme-success">Said yes ${fmt(L.sms_consent)}</span>` :
+        ${L.sms_consent ? `<span class="badge badge-subtle theme-success">Said yes ${fmt(L.sms_consent)}</span>` :
           `<button class="btn-outline theme-secondary btn-sm" ${L.do_not_contact ? "disabled" : ""} onclick="recordConsent()">Record "yes to texts"</button>`}</li>`;
     const blocked = L.do_not_contact ? "This restaurant unsubscribed." :
       !L.sms_consent ? "No permission to text yet. Ask on a call or by email first, then record their yes on the left." : "";

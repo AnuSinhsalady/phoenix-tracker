@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,11 +7,13 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
 </head>
 <body class="bg-2" data-page="leads">
 <main class="container-fluid py-7 md:px-7">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-5 gap-3">
-    <h1 class="h3 mb-0">Leads <span class="fg-secondary fs-md" id="countLabel"></span></h1>
+  <div class="px-pagehead">
+    <div><h1>Leads <span class="badge badge-subtle theme-primary align-middle fs-xs" id="countLabel"></span></h1>
+      <p>Tap a restaurant to see its history, log a call or send a message.</p></div>
     <div class="d-flex gap-3">
       <a href="import.html" class="btn-outline theme-secondary btn-sm"><i class="bi bi-upload"></i> Import</a>
       <button class="btn-solid theme-primary btn-sm" data-bs-toggle="dialog" data-bs-target="#addDialog"><i class="bi bi-plus-lg"></i> Add lead</button>

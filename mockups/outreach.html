@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,18 +7,19 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
 </head>
 <body class="bg-2" data-page="outreach">
 <main class="container-fluid py-7 md:px-7">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-5 gap-3">
-    <h1 class="h3 mb-0">Outreach</h1>
+  <div class="px-pagehead">
+    <div><h1>Outreach</h1><p>Every email and text that went out, and what happened to it.</p></div>
     <button class="btn-solid theme-primary btn-sm" onclick="toast('Mockup: would open the new-campaign screen (pick leads, template, send window)')"><i class="bi bi-plus-lg"></i> New campaign</button>
   </div>
 
   <div class="row g-5 mb-7" id="stats"></div>
 
   <div class="card mb-7">
-    <div class="card-header fw-semibold">Campaigns</div>
+    <div class="card-header"><i class="bi bi-megaphone"></i>Campaigns</div>
     <div class="table-responsive">
       <table class="table align-middle mb-0">
         <thead class=""><tr><th>Campaign</th><th>Channel</th><th>Started</th><th>Sent</th><th>Delivered</th><th>Opened</th><th>Replied</th><th>Bounced / unsub.</th></tr></thead>
@@ -30,7 +31,7 @@
   <div class="card">
     <div class="card-header">
       <div class="row g-3 align-items-center">
-        <div class="md:col-3 fw-semibold">Every message sent</div>
+        <div class="md:col-3 fw-bold"><i class="bi bi-list-check fg-primary me-2"></i>Every message sent</div>
         <div class="col-6 md:col-3"><select id="fCh" class="form-control form-control-sm"><option value="">Email + text</option><option value="email">Email</option><option value="sms">Text</option></select></div>
         <div class="col-6 md:col-3"><select id="fRes" class="form-control form-control-sm"><option value="">Any result</option></select></div>
         <div class="md:col-3"><select id="fCamp" class="form-control form-control-sm"><option value="">All campaigns</option></select></div>

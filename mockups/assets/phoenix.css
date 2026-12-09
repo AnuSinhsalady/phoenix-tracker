@@ -1,0 +1,140 @@
+/* Phoenix POS look on top of Bootstrap 6.
+   Colors sampled from the Phoenix POS iPad app (floor plan demo). Bootstrap 6 defines its tokens with
+   light-dark(), so each value below is light-dark(<light mode>, <dark mode>). Dark is the app's default. */
+
+:root {
+  /* brand orange */
+  --bs-primary-base: #ff4c00;
+  --bs-primary-bg: #ff4c00;
+  --bs-primary-fg: light-dark(#e04300, #ff6a2b);
+  --bs-primary-fg-emphasis: light-dark(#a33000, #ffb08a);
+  --bs-primary-bg-subtle: light-dark(#ffeadf, #3d2123);
+  --bs-primary-bg-muted: light-dark(#ffd5c2, #4a2418);
+  --bs-primary-border: light-dark(#ffb08a, #7a2e10);
+  --bs-primary-focus-ring: color-mix(in oklch, #ff4c00 45%, transparent);
+  --bs-primary-contrast: #fff;
+
+  /* "Available" green */
+  --bs-success-base: #00ba82;
+  --bs-success-bg: #00ba82;
+  --bs-success-fg: light-dark(#008a60, #19d39b);
+  --bs-success-bg-subtle: light-dark(#dcf7ee, #0b2a26);
+  --bs-success-bg-muted: light-dark(#bdeedd, #0f3a33);
+  --bs-success-border: light-dark(#7fdcbf, #0f5c4a);
+  --bs-success-contrast: #fff;
+
+  /* red-pink used for Reset / Delete */
+  --bs-danger-fg: light-dark(#e11d48, #fb6f8a);
+  --bs-danger-bg-subtle: light-dark(#ffe4e8, #2e1c30);
+  --bs-danger-border: light-dark(#fda4b4, #5b2340);
+
+  /* amber used for "Unsaved Changes" */
+  --bs-warning-fg: light-dark(#b45309, #ffb020);
+  --bs-warning-bg-subtle: light-dark(#fff3d6, #381814);
+  --bs-warning-border: light-dark(#fcd27a, #6b3a12);
+
+  /* slate neutrals for outline buttons and the "New" badge */
+  --bs-secondary-base: #64748b;
+  --bs-secondary-bg: light-dark(#475569, #2a3650);
+  --bs-secondary-fg: light-dark(#475569, #c3cddd);
+  --bs-secondary-bg-subtle: light-dark(#eef2f7, #1c273c);
+  --bs-secondary-border: light-dark(#cbd5e1, #2a3650);
+  --bs-secondary-contrast: #fff;
+
+  /* surfaces: page #060c14, cards #11192f, raised controls #1c273c */
+  --bs-bg-body: light-dark(#ffffff, #11192f);
+  --bs-bg-1: light-dark(#f8fafc, #0b1222);
+  --bs-bg-2: light-dark(#f1f4f9, #060c14);
+  --bs-bg-3: light-dark(#e6ebf2, #1c273c);
+  --bs-bg-4: light-dark(#d5dce7, #26324a);
+  --bs-fg-body: light-dark(#0f172a, #f1f5fb);
+  --bs-fg-1: light-dark(#1e293b, #dbe3ef);
+  --bs-fg-2: light-dark(#334155, #b4c0d3);
+  --bs-fg-3: light-dark(#64748b, #8592a8);
+  --bs-fg-4: light-dark(#94a3b8, #5d6a82);
+  --bs-border-color: light-dark(#e2e8f0, #1f2a40);
+  --bs-btn-input-bg: light-dark(#ffffff, #1c273c);
+
+  --px-dock-h: 4.25rem;
+}
+
+body { -webkit-font-smoothing: antialiased; padding-bottom: calc(var(--px-dock-h) + 2.5rem); }
+
+/* ---- top bar ---- */
+.px-topbar {
+  position: sticky; top: 0; z-index: 1020;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem;
+  padding: .7rem 1rem; background: var(--bs-bg-body); border-bottom: 1px solid var(--bs-border-color);
+}
+.px-logo { width: 2.4rem; height: 2.4rem; border-radius: .7rem; background: var(--bs-primary-base); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; flex: none; }
+.px-brand { display: flex; align-items: center; gap: .65rem; color: inherit; text-decoration: none; font-weight: 700; }
+.px-brand small { font-weight: 600; color: var(--bs-fg-3); }
+.px-right { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; }
+.px-iconbtn { width: 2.4rem; height: 2.4rem; border-radius: .7rem; border: 1px solid var(--bs-border-color);
+  background: var(--bs-bg-3); color: var(--bs-fg-1); display: inline-flex; align-items: center; justify-content: center; }
+.px-iconbtn:hover { color: var(--bs-fg-body); border-color: var(--bs-fg-4); }
+
+/* segmented switch (like the app's Walk-In / To Go) */
+.px-seg { display: inline-flex; padding: .25rem; border-radius: .75rem; background: var(--bs-bg-3);
+  border: 1px solid var(--bs-border-color); }
+.px-seg button { border: 0; background: transparent; color: var(--bs-fg-3); font-weight: 600; font-size: .85rem;
+  padding: .4rem 1rem; border-radius: .55rem; }
+.px-seg button.active { background: var(--bs-bg-body); color: var(--bs-fg-body);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .25), inset 0 0 0 1px var(--bs-border-color); }
+
+/* chips (like "Available" / "Unsaved Changes") */
+.px-chip { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 600; background: var(--bs-bg-1); border: 1px solid var(--bs-border-color); white-space: nowrap; }
+.px-chip.warn { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-fg); border-color: var(--bs-warning-border); }
+.px-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; display: inline-block; }
+
+/* ---- floating bottom tab bar (like Terminal / Tabs / History / Menu CMS) ---- */
+.px-dock {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 1030;
+  display: flex; gap: .25rem; padding: .35rem; height: var(--px-dock-h);
+  background: color-mix(in oklab, var(--bs-bg-body) 92%, transparent); backdrop-filter: blur(12px);
+  border: 1px solid var(--bs-border-color); border-radius: 1.1rem; box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+}
+.px-dock > a, .px-dock > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
+  min-width: 4.4rem; padding: 0 .5rem; border-radius: .8rem; border: 0; background: transparent;
+  color: var(--bs-fg-3); text-decoration: none; font-size: .7rem; font-weight: 600; }
+.px-dock > a .bi, .px-dock > button .bi { font-size: 1.15rem; }
+.px-dock > a:hover, .px-dock > button:hover { color: var(--bs-fg-body); background: var(--bs-bg-3); }
+.px-dock > a.active { color: var(--bs-primary-fg); background: var(--bs-primary-bg-subtle); }
+
+/* ---- page header: bold title, muted subtitle, actions right, divider ---- */
+.px-pagehead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem;
+  padding-bottom: 1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--bs-border-color); }
+.px-pagehead h1 { font-size: 1.4rem; font-weight: 700; margin: 0; }
+.px-pagehead p { margin: .15rem 0 0; font-size: .82rem; color: var(--bs-fg-3); }
+
+/* ---- Bootstrap components in Phoenix style ---- */
+.card { --bs-card-cap-bg: transparent; --bs-card-border-radius: .9rem; }
+.card-header { font-weight: 700; display: flex; flex-flow: row wrap; align-items: center; column-gap: .45rem; }
+.card-header > .row, .card-header > .nav { flex: 1 1 100%; }
+.card-header > .bi:first-child, .card-header > span > .bi:first-child { color: var(--bs-primary-base); }
+.card-header > span > .bi:first-child { margin-right: .45rem; }
+.progress { background-color: var(--bs-bg-3); }
+.badge { border-radius: 999px; font-weight: 600; }
+.btn-solid, .btn-outline, .btn-subtle { font-weight: 600; }
+.btn-outline.theme-secondary { --bs-btn-bg: var(--bs-bg-body); --bs-btn-color: var(--bs-fg-1); }
+.table { --bs-table-bg: transparent; }
+.table > thead th, .form-label, .px-label {
+  font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--bs-fg-3); }
+.kpi .card-body > .small:first-child { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--bs-fg-3); }
+.kpi .small .bi { font-size: .85rem; }
+.list-group { --bs-list-group-bg: transparent; }
+.dialog, .drawer, .menu { border: 1px solid var(--bs-border-color); }
+.pagination { --bs-pagination-bg: var(--bs-bg-3); }
+
+/* phoenix.css sits outside Bootstrap's cascade layers, so it beats d-none/md:d-* utilities:
+   show/hide top-bar pieces by screen size here instead. */
+.px-topbar .px-chip { display: none; }
+@media (min-width: 768px) { .px-topbar .px-chip.warn { display: inline-flex; } }
+@media (min-width: 992px) { .px-topbar .px-chip { display: inline-flex; } }
+@media (max-width: 575.98px) {
+  .px-brand > span:not(.px-logo) { display: none; }
+  .px-seg button { padding: .4rem .7rem; }
+  .px-dock > a, .px-dock > button { min-width: 3.6rem; }
+}
