@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import · Phoenix POS CRM (mockup)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+</head>
+<body data-page="import">
+<main class="container py-4" style="max-width:960px">
+  <h1 class="h3 mb-3">Import leads</h1>
+
+  <ul class="nav nav-pills nav-justified mb-4 small" id="steps">
+    <li class="nav-item"><span class="nav-link active">1. Choose file</span></li>
+    <li class="nav-item"><span class="nav-link disabled">2. Match columns</span></li>
+    <li class="nav-item"><span class="nav-link disabled">3. Check</span></li>
+    <li class="nav-item"><span class="nav-link disabled">4. Done</span></li>
+  </ul>
+
+  <!-- step 1 -->
+  <section data-step="1">
+    <div class="row g-3">
+      <div class="col-md-7">
+        <div class="dropzone" onclick="go(2)">
+          <i class="bi bi-file-earmark-spreadsheet display-5 text-success"></i>
+          <div class="mt-2 fw-semibold">Drop an Excel or CSV file here</div>
+          <div class="small text-muted">or click to pick one (.xlsx, .csv)</div>
+        </div>
+      </div>
+      <div class="col-md-5">
+        <div class="card h-100"><div class="card-body">
+          <div class="fw-semibold mb-1"><i class="bi bi-google"></i> Pull from the Google Sheet</div>
+          <p class="small text-muted">The "Phoenix POS Leads" sheet the map sweep fills. New restaurants come in; ones already here get their details updated.</p>
+          <button class="btn btn-success btn-sm" onclick="go(2)">Pull "Leads" tab (5,071 rows)</button>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- step 2 -->
+  <section data-step="2" class="d-none">
+    <div class="card">
+      <div class="card-header bg-white"><span class="fw-semibold">Match columns</span> <span class="small text-muted">· leads.xlsx, 5,071 rows. Matched automatically, change any that look wrong.</span></div>
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead class="table-light"><tr><th>Column in your file</th><th>Example</th><th>CRM field</th></tr></thead>
+        <tbody id="mapRows"></tbody>
+      </table></div>
+      <div class="card-footer bg-white d-flex justify-content-between">
+        <button class="btn btn-outline-secondary btn-sm" onclick="go(1)">Back</button>
+        <button class="btn btn-primary btn-sm" onclick="go(3)">Next: check rows</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- step 3 -->
+  <section data-step="3" class="d-none">
+    <div class="row g-3 mb-3">
+      <div class="col-md-4"><div class="card text-center"><div class="card-body"><div class="display-6 text-success">4,771</div><div class="small">new restaurants</div></div></div></div>
+      <div class="col-md-4"><div class="card text-center"><div class="card-body"><div class="display-6 text-primary">288</div><div class="small">already here: details updated, notes and status kept</div></div></div></div>
+      <div class="col-md-4"><div class="card text-center"><div class="card-body"><div class="display-6 text-warning">12</div><div class="small">possible duplicates: skipped unless you tick them</div></div></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Preview (first 12 rows)</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead class="table-light"><tr><th>Import?</th><th>Restaurant</th><th>Phone</th><th>Address</th><th>What happens</th></tr></thead>
+        <tbody id="preview"></tbody>
+      </table></div>
+      <div class="card-footer bg-white d-flex justify-content-between">
+        <button class="btn btn-outline-secondary btn-sm" onclick="go(2)">Back</button>
+        <button class="btn btn-primary btn-sm" onclick="go(4)">Import 5,059 rows</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- step 4 -->
+  <section data-step="4" class="d-none">
+    <div class="card text-center"><div class="card-body py-5">
+      <i class="bi bi-check-circle display-4 text-success"></i>
+      <h2 class="h4 mt-2">Import finished</h2>
+      <p class="text-muted mb-4">4,771 added · 288 updated · 12 skipped · every new lead starts as <strong>New</strong> and unassigned.</p>
+      <a href="leads.html?status=New" class="btn btn-primary">See new leads</a>
+      <button class="btn btn-outline-secondary" onclick="toast('Mockup: would download the 12 skipped rows as CSV')">Download skipped rows</button>
+    </div></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+  function go(n) {
+    document.querySelectorAll("section[data-step]").forEach(s => s.classList.toggle("d-none", +s.dataset.step !== n));
+    document.querySelectorAll("#steps .nav-link").forEach((a, i) => {
+      a.classList.toggle("active", i + 1 === n);
+      a.classList.toggle("disabled", i + 1 > n);
+    });
+    scrollTo(0, 0);
+  }
+  const L0 = D.leads[0];
+  const FIELDS = ["Name", "Phone", "Email", "Cuisine", "Address", "City", "ZIP", "Website", "Hours", "Status", "Assigned to", "Notes", "Source ID", "(don't import)"];
+  const MAP = [
+    ["Name", L0.name, "Name"], ["Phone", L0.phone, "Phone"], ["Cuisine", L0.cuisine || "ice cream", "Cuisine"],
+    ["Address", L0.address, "Address"], ["City", L0.city, "City"], ["ZIP", L0.zip, "ZIP"], ["Website", L0.website, "Website"],
+    ["Status", "New", "Status"], ["Assigned To", "", "Assigned to"], ["Notes", "", "Notes"], ["TomTom ID", "a8f3…", "Source ID"],
+    ["Found On", L0.found_on, "(don't import)"],
+  ];
+  document.getElementById("mapRows").innerHTML = MAP.map(([col, ex, field]) => `<tr><td class="fw-semibold">${esc(col)}</td>
+    <td class="small text-muted text-truncate" style="max-width:16rem">${esc(ex) || "—"}</td>
+    <td><select class="form-select form-select-sm">${FIELDS.map(f => `<option ${f === field ? "selected" : ""}>${f}</option>`).join("")}</select></td></tr>`).join("");
+
+  const kinds = ["new", "new", "update", "new", "dupe", "new", "new", "update", "new", "new", "new", "update"];
+  const LABEL = {
+    new: '<span class="badge text-bg-success">New lead</span>',
+    update: '<span class="badge text-bg-primary">Update details</span> <span class="small text-muted">status &amp; notes kept</span>',
+    dupe: '<span class="badge text-bg-warning">Possible duplicate</span> <span class="small text-muted">same phone as another lead</span>',
+  };
+  document.getElementById("preview").innerHTML = D.leads.slice(40, 52).map((l, i) => `<tr>
+    <td><input type="checkbox" class="form-check-input" ${kinds[i] !== "dupe" ? "checked" : ""}></td>
+    <td class="fw-semibold">${esc(l.name)}</td><td class="text-nowrap">${esc(l.phone)}</td><td class="small">${esc(l.address)}</td><td>${LABEL[kinds[i]]}</td></tr>`).join("");
+</script>
+</body>
+</html>
