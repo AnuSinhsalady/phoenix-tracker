@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phoenix CRM database</title>
+<meta name="claude:search" content="A one-page explainer of a small sales CRM database: five linked tables for restaurants, users, activities, messages and reminders. It shows a blueprint-style diagram of the tables and their links, a preview of real rows, the rules that block bad data, and an example of looking up one restaurant's history. Dark navy and orange, like an entity-relationship diagram or database schema guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain and clear, for someone seeing a database for the first time.
+   IDEA: the tables laid out like restaurant tables on the Phoenix POS floor-plan blueprint grid.
+   PICTURE: a schema diagram on a blueprint grid, links drawn in Phoenix orange and labelled.
+   COLOUR and TYPE: Phoenix navy surfaces, Phoenix orange accent, green for "kept"; Inter + JetBrains Mono for column names.
+   LAYOUT: title and key figures, the diagram large, then what each table holds, real rows, rules, one worked lookup. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f5f9,#060c14);--card:light-dark(#ffffff,#11192f);--raised:light-dark(#e8edf4,#1c273c);
+  --line:light-dark(#d9e0ea,#1f2a40);--grid:light-dark(#e4e9f1,#0f1829);--ink:light-dark(#0f172a,#f1f5fb);
+  --muted:light-dark(#5b6b82,#8592a8);--orange:#ff4c00;--orange-ink:light-dark(#d63f00,#ff6a2b);
+  --orange-soft:light-dark(#ffeadf,#3d2123);--green:light-dark(#008a60,#19d39b);--green-soft:light-dark(#dcf7ee,#0b2a26);
+  --red:light-dark(#d1173f,#fb6f8a);--red-soft:light-dark(#ffe4e8,#2e1c30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;font-weight:800;margin:0 0 12px;text-wrap:balance;max-width:22ch}
+h2{font-size:24px;line-height:1.15;font-weight:800;margin:0 0 6px;text-wrap:balance}
+.lede{font-size:17px;color:var(--muted);max-width:62ch;margin:0}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:22px}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--orange);display:grid;place-items:center}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:26px 0 22px}
+.fig-n{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig-n b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1}
+.fig-n span{font-size:13px;color:var(--muted)}
+.board{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.scroll{overflow-x:auto}
+.board svg{display:block;width:100%;min-width:820px;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;max-width:80ch}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--orange);vertical-align:middle;margin-right:4px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th{font-size:12px;letter-spacing:.04em;color:var(--muted);text-align:left;font-weight:700;padding:10px 14px;background:var(--raised)}
+td{padding:11px 14px;border-top:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--raised);color:var(--muted)}
+.pill.new{background:var(--raised);color:var(--ink)}.pill.ok{background:var(--green-soft);color:var(--green)}
+.pill.no{background:var(--red-soft);color:var(--red)}.pill.or{background:var(--orange-soft);color:var(--orange-ink)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.rule p{margin:6px 0 0;color:var(--muted);font-size:14.5px}
+.steps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.steps ol{margin:0;padding-left:1.2em}.steps li{margin-bottom:10px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.tl small{color:var(--muted);grid-column:2}
+.tl .pill{align-self:start}
+.note{font-size:13px;color:var(--muted);margin-top:28px}
+@media(max-width:800px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.cols,.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(8em + 14px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:12px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<section class="band"><div class="wrap">
+  <div class="brand"><span class="logo" aria-hidden="true"><svg width="16" height="18" viewBox="0 0 16 18"><path d="M8 1C10 5 14 7 14 11.5A6 6 0 0 1 2 11.5C2 8.5 4 7 5 5c.5 2 1.5 3 3 3C7 6 7 3.5 8 1Z" fill="#fff"/></svg></span>Phoenix POS CRM</div>
+  <h1>Five tables, linked by ID numbers, hold every lead and every call</h1>
+  <p class="lede">A database table is like one tab in a spreadsheet: rows are things, columns are facts about them. The CRM keeps five of them. Each row gets an ID number, and other tables point to that number instead of copying the data.</p>
+  <div class="figs">
+    <div class="fig-n"><b>5,071</b><span>restaurants loaded</span></div>
+    <div class="fig-n"><b>62</b><span>Las Vegas ZIP codes</span></div>
+    <div class="fig-n"><b>4,178</b><span>with a phone number</span></div>
+    <div class="fig-n"><b>2</b><span>users: Victor and Anu</span></div>
+  </div>
+
+  <figure style="margin:0">
+    <div class="board scroll">
+    <svg viewBox="0 0 1000 520" role="img" aria-label="Schema diagram: restaurants is the center table. Activities, messages and reminders each point to a restaurant. Restaurants, activities and reminders point to a user.">
+      <defs>
+        <pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#ff4c00"/></marker>
+      </defs>
+      <rect width="1000" height="520" fill="url(#g)"/>
+      <g id="links" fill="none" stroke="#ff4c00" stroke-width="2" marker-end="url(#ar)">
+        <path d="M380 283H330V85H282"/>
+        <path d="M840 40V18H160V38"/>
+        <path d="M160 330V164"/>
+        <path d="M280 397H500V362"/>
+        <path d="M720 107H645V85H622"/>
+        <path d="M720 317H670V85H622"/>
+      </g>
+      <g id="tables"></g>
+      <g font-size="12" font-weight="600" text-anchor="middle" fill="var(--orange-ink)">
+        <rect x="290" y="178" width="80" height="20" rx="6" fill="var(--card)"/><text x="330" y="192">assigned to</text>
+        <rect x="466" y="6" width="68" height="20" rx="6" fill="var(--card)"/><text x="500" y="20">done by</text>
+        <rect x="124" y="236" width="72" height="20" rx="6" fill="var(--card)"/><text x="160" y="250">for whom</text>
+        <rect x="380" y="387" width="40" height="20" rx="6" fill="var(--card)"/><text x="400" y="401">for</text>
+        <rect x="660" y="140" width="50" height="20" rx="6" fill="var(--card)"/><text x="685" y="154">about</text>
+        <rect x="672" y="327" width="46" height="20" rx="6" fill="var(--card)"/><text x="695" y="341">about</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption><span class="key"></span>Orange columns hold another table's ID; the arrow shows which table they point to. One restaurant can have many activities, messages and reminders, but each of those belongs to exactly one restaurant.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What each table holds</h2>
+  <p class="sub">Messages and reminders are empty until the CRM starts sending emails and setting follow-ups.</p>
+  <table class="stack">
+    <thead><tr><th>Table</th><th>One row is…</th><th>Points to</th><th class="n">Rows now</th></tr></thead>
+    <tbody id="tbl"></tbody>
+  </table>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>A look inside the restaurants table</h2>
+  <p class="sub">Ten real rows from ZIP 89104 (East Oakey and the Arts District). Every restaurant starts as New, assigned to nobody.</p>
+  <table class="stack">
+    <thead><tr><th class="n">id</th><th>name</th><th>phone</th><th>address</th><th>status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The rules keep bad data out</h2>
+  <p class="sub">Each of these was tried against the real database and refused. A spreadsheet would have accepted all four.</p>
+  <div class="cols" id="rules"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>How the links answer "what happened with Luv-It?"</h2>
+  <div class="steps">
+    <ol>
+      <li>Find Luv-It Frozen Custard in <code>restaurants</code>: it is row <b>1678</b>.</li>
+      <li>Collect every row in <code>activities</code> and <code>reminders</code> whose <code>restaurant_id</code> is 1678.</li>
+      <li>Swap each <code>user_id</code> for a name by looking it up in <code>users</code>.</li>
+      <li>Sort by time. That list is the history on the restaurant's page in the CRM.</li>
+    </ol>
+    <ul class="tl" id="tl"></ul>
+  </div>
+  <p class="note">Snapshot of the CRM database taken Dec 8, 2026. Restaurant rows are real listings from TomTom and OpenStreetMap map data. The call and reminder in the Luv-It example were a test and were removed afterwards.</p>
+</div></section>
+
+<script>
+{
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const T = [
+  {n:"users", x:40, y:40, cols:[["id","key"],["name"],["email"],["created_at"]]},
+  {n:"restaurants", x:380, y:40, cols:[["id","key"],["name"],["phone"],["email"],["cuisine"],["address"],["zip"],["website"],["status"],["assigned_to","fk"],["sms_consent_at"],["do_not_contact"],["tomtom_id"]]},
+  {n:"activities", x:720, y:40, cols:[["id","key"],["restaurant_id","fk"],["user_id","fk"],["type"],["body"],["created_at"]]},
+  {n:"messages", x:720, y:250, cols:[["id","key"],["restaurant_id","fk"],["user_id","fk"],["channel"],["to_address"],["status"],["sent_at"],["opened_at"],["replied_at"]]},
+  {n:"reminders", x:40, y:330, cols:[["id","key"],["restaurant_id","fk"],["user_id","fk"],["due_at"],["note"],["done_at"]]},
+];
+const W = 240, HD = 34, R = 22;
+document.getElementById("tables").innerHTML = T.map(t => {
+  const h = HD + R * t.cols.length;
+  return `<g transform="translate(${t.x} ${t.y})">
+    <rect width="${W}" height="${h}" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="1.5"/>
+    <path d="M0 12a12 12 0 0 1 12-12h${W-24}a12 12 0 0 1 12 12v${HD-12}h-${W}Z" fill="var(--raised)"/>
+    <text x="14" y="22" font-size="14" font-weight="800" fill="currentColor">${t.n}</text>
+    ${t.cols.map(([c, k], i) => `<text x="14" y="${HD + R*i + 15}" font-family="JetBrains Mono,monospace" font-size="12.5"
+      fill="${k === "fk" ? "var(--orange-ink)" : k === "key" ? "currentColor" : "var(--muted)"}" font-weight="${k ? 600 : 400}">${c}</text>
+      ${k === "key" ? `<text x="${W-14}" y="${HD + R*i + 15}" text-anchor="end" font-size="11" fill="var(--muted)">ID</text>` : ""}`).join("")}
+  </g>`;
+}).join("");
+
+const TBL = [
+  ["restaurants","One restaurant: name, phone, address, status, owner","users (owner)",5071],
+  ["users","One person who uses the CRM","—",2],
+  ["activities","One call, note, status change or import","restaurants, users",5071],
+  ["messages","One email or text, with sent, opened and replied times","restaurants, users",0],
+  ["reminders","One follow-up to do, and when it's due","restaurants, users",0],
+];
+document.getElementById("tbl").innerHTML = TBL.map(r => `<tr><td><code>${r[0]}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${r[3].toLocaleString("en-US")}</td></tr>`).join("");
+
+const ROWS = [[1593,"Albo Pizza","+1 702-333-2526","1510 Las Vegas Boulevard South"],[1599,"Bajamar","","1615 South Las Vegas Boulevard"],[1640,"Esther's Kitchen","+1 702-570-7864","1131 South Main Street"],[1649,"Good Pie","+1 702-844-2700","1212 South Main Street"],[1654,"Holstein's","+1 702-430-4433","1216 South Main Street"],[1678,"Luv-It Frozen Custard","+1 702-384-6452","505 E Oakey Blvd"],[1721,"Soulbelly BBQ","+1 702-483-4404","1323 South Main Street"],[1722,"Southern Style Eatery","+1 725-203-3017","1500 Las Vegas Boulevard South"],[1728,"Taco Rico","+1 702-431-2580","1524 South Main Street"],[1759,"Viva Las Arepas","+1 702-366-9696","1616 Las Vegas Blvd S"]];
+document.getElementById("rows").innerHTML = ROWS.map(r => `<tr><td class="n mono">${r[0]}</td><td><b>${esc(r[1])}</b></td>
+  <td style="white-space:nowrap">${r[2] ? esc(r[2]) : '<span style="color:var(--muted)">none listed</span>'}</td><td>${esc(r[3])}</td><td><span class="pill new">New</span></td></tr>`).join("");
+
+const RULES = [
+  ["Status \"Maybe\"","Status must be one of New, Contacted, Interested, Demo Booked, Won, Lost or Not a Fit."],
+  ["A restaurant with no name","Every restaurant needs a name; phone, email and website may be empty."],
+  ["A note for restaurant #999999","The restaurant has to exist. A note can't point at nothing."],
+  ["Assigning a lead to user #42","Only real users can own leads. Today that's Victor (#1) and Anu (#2)."],
+];
+document.getElementById("rules").innerHTML = RULES.map(r => `<div class="rule"><span class="pill no">Blocked</span> <b>${esc(r[0])}</b><p>${esc(r[1])}</p></div>`).join("");
+
+const TL = [
+  ["or","Imported","Dec 8 · system","Imported from the lead sheet (found on TomTom)"],
+  ["ok","Call","Dec 8 · Victor","Talked to the owner, wants a demo"],
+  ["new","Reminder","Due Thu Dec 10, 2:00 PM · Victor","Call back about the demo"],
+];
+document.getElementById("tl").innerHTML = TL.map(r => `<li><span class="pill ${r[0]}">${esc(r[1])}</span><span>${esc(r[3])}</span><small>${esc(r[2])}</small></li>`).join("");
+}
+</script>
+</body>
+</html>
