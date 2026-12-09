@@ -1,10 +1,10 @@
 # Phoenix POS CRM: clickable mockups
 
-Bootstrap 5 screens to agree on how the CRM should work before building it.
+Bootstrap 6 (6.0.0-alpha.2, a pre-release) screens to agree on how the CRM should work before building it.
 Restaurants are real (from the map sweep); statuses, emails, messages and activity are **sample data**.
 Nothing is sent and nothing is saved: refresh a page and it resets.
 
-**Open:** double-click `index.html` (needs internet for Bootstrap from the CDN).
+**Open:** double-click `index.html` (needs internet for Bootstrap from the CDN). Pages follow the device's light or dark mode.
 
 | Screen | File | What to check |
 |---|---|---|
