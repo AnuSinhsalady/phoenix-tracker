@@ -4,5 +4,5 @@
 // Find it in Supabase > Project Settings > API Keys > "Publishable key" (starts with sb_publishable_).
 window.CRM_CONFIG = {
   url: "https://hglwyxncybdgzelukjgd.supabase.co",
-  key: "PASTE_PUBLISHABLE_KEY_HERE",
+  key: "sb_publishable_wPSQvUIL0XHuQ_76bZ9D4w_EjtKFwBR",
 };
