@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outreach · Phoenix POS CRM</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
+</head>
+<body class="bg-2 px-loading" data-page="outreach" data-leads="off">
+<main class="container-fluid py-7 md:px-7">
+  <div class="px-pagehead"><div><h1>Outreach</h1><p>Every email and text that went out, and what happened to it.</p></div></div>
+  <div class="card" style="max-width:44rem">
+    <div class="card-header"><i class="bi bi-send"></i>Sending from the CRM isn't built yet</div>
+    <div class="card-body"><p>This page will list every email and text the CRM sends, with deliveries, opens, clicks, replies and unsubscribes tracked automatically.</p>
+   <p class="mb-0">Until then, send from your own email and phone using the templates on each restaurant's page, then press <strong>Log as sent</strong>.
+   It counts as contact and shows in the restaurant's history.</p><div class="small fg-secondary mt-3">Messages tracked so far: <strong id="n">…</strong></div></div>
+  </div>
+</main>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+ready.then(async () => {
+  try { document.getElementById("n").textContent = (await must(sb.from("messages").select("id", { count: "exact", head: true }))).toLocaleString("en-US"); }
+  catch (err) { fail(err); }
+});
+</script>
+</body>
+</html>

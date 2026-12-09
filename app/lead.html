@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurant · Phoenix POS CRM</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
+</head>
+<body class="bg-2 px-loading" data-page="leads" data-scope="off" data-leads="off">
+<main class="container-fluid py-7 md:px-7">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-3">
+    <li class="breadcrumb-item"><a class="breadcrumb-link" href="leads.html">Leads</a></li><li class="breadcrumb-divider"></li><li class="breadcrumb-item" aria-current="page"><a class="breadcrumb-link active" id="crumb"></a></li>
+  </ol></nav>
+
+  <div class="px-pagehead">
+    <div>
+      <h1 id="name"></h1>
+      <p id="sub"></p>
+    </div>
+    <div class="d-flex gap-3 flex-wrap">
+      <select class="form-control form-control-sm w-auto" id="status" aria-label="Status"></select>
+      <select class="form-control form-control-sm w-auto" id="owner" aria-label="Owner"><option value="">Unassigned</option></select>
+    </div>
+  </div>
+
+  <div id="dnc" class="alert theme-danger d-none"><div><i class="bi bi-slash-circle"></i> <strong>Do not contact.</strong> This restaurant asked not to be contacted.</div></div>
+
+  <div class="row g-5">
+    <div class="lg:col-4">
+      <div class="card mb-5">
+        <div class="card-header"><i class="bi bi-person-lines-fill"></i>Contact
+          <button class="btn-text theme-primary btn-sm ms-auto" id="editBtn"><i class="bi bi-pencil"></i> Edit</button></div>
+        <ul class="list-group list-group-flush" id="contact"></ul>
+      </div>
+      <div class="card mb-5">
+        <div class="card-header"><i class="bi bi-alarm"></i>Follow-ups</div>
+        <ul class="list-group list-group-flush followups" id="fuList"></ul>
+        <form class="card-body gap-3 border-top" id="fuForm">
+          <input class="form-control form-control-sm" id="fuNote" placeholder="e.g. Call back about the demo" required aria-label="What to do">
+          <div class="d-flex gap-3">
+            <input class="form-control form-control-sm" type="date" id="fuDate" required aria-label="Date">
+            <input class="form-control form-control-sm" type="time" id="fuTime" value="10:00" required aria-label="Time">
+          </div>
+          <div class="d-flex gap-3 align-items-center">
+            <select class="form-control form-control-sm" id="fuWho" aria-label="For whom"></select>
+            <button class="btn-outline theme-primary btn-sm text-nowrap" type="submit"><i class="bi bi-plus-lg"></i> Add</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-header"><i class="bi bi-shield-check"></i>Permission to contact</div>
+        <ul class="list-group list-group-flush" id="consent"></ul>
+        <div class="card-footer small fg-secondary">Text only restaurants that said yes to texts, and always include a way to opt out.</div>
+      </div>
+    </div>
+
+    <div class="lg:col-8">
+      <div class="card mb-5">
+        <div class="card-header">
+          <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tCall"><i class="bi bi-telephone"></i> Log call</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tNote"><i class="bi bi-sticky"></i> Note</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tEmail"><i class="bi bi-envelope"></i> Email</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tSms"><i class="bi bi-chat-dots"></i> Text</button></li>
+          </ul>
+        </div>
+        <div class="card-body tab-content">
+          <div class="tab-pane show active" id="tCall">
+            <div class="row g-3 mb-3">
+              <div class="sm:col-8"><select class="form-control form-control-sm" id="callResult" aria-label="Call result">
+                <option>Talked to owner/manager</option><option>Talked to staff</option><option>Left voicemail</option><option>No answer</option><option>Wrong number</option><option>Asked not to call</option>
+              </select></div>
+              <div class="sm:col-4"><input class="form-control form-control-sm" id="callMin" type="number" min="0" placeholder="Minutes (optional)" aria-label="Call length in minutes"></div>
+            </div>
+            <textarea class="form-control form-control-sm mb-3" rows="2" id="callText" placeholder="What did they say?" aria-label="Call notes"></textarea>
+            <button class="btn-solid theme-primary btn-sm" id="logCall">Log call</button>
+          </div>
+          <div class="tab-pane" id="tNote">
+            <textarea class="form-control form-control-sm mb-3" rows="3" id="noteText" placeholder="Anything the team should know" aria-label="Note"></textarea>
+            <button class="btn-solid theme-primary btn-sm" id="saveNote">Save note</button>
+          </div>
+          <div class="tab-pane" id="tEmail">
+            <div class="alert theme-secondary small mb-3"><i class="bi bi-info-circle"></i> The CRM can't send email itself yet. Open it in your email app (or copy it), send it, then press "Log as sent".</div>
+            <select class="form-control form-control-sm mb-3" id="tpl" aria-label="Template">
+              <option value="intro">Template: Intro + free trial</option><option value="follow">Template: Follow-up</option><option value="demo">Template: Book a demo</option>
+            </select>
+            <input class="form-control form-control-sm mb-3" id="subject" aria-label="Subject">
+            <textarea class="form-control form-control-sm mb-3" rows="6" id="body" aria-label="Email text"></textarea>
+            <div class="d-flex gap-3 flex-wrap">
+              <a class="btn-solid theme-primary btn-sm" id="mailto" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open in email app</a>
+              <button class="btn-outline theme-secondary btn-sm" id="copyEmail"><i class="bi bi-clipboard"></i> Copy</button>
+              <button class="btn-outline theme-success btn-sm ms-auto" id="logEmail"><i class="bi bi-check-lg"></i> Log as sent</button>
+            </div>
+          </div>
+          <div class="tab-pane" id="tSms">
+            <div id="smsBlocked" class="alert theme-warning small d-none mb-3"></div>
+            <textarea class="form-control form-control-sm mb-3" rows="3" id="smsBody" aria-label="Text message"></textarea>
+            <div class="d-flex gap-3 flex-wrap align-items-center">
+              <a class="btn-solid theme-primary btn-sm" id="smsto"><i class="bi bi-phone"></i> Open in Messages</a>
+              <button class="btn-outline theme-secondary btn-sm" id="copySms"><i class="bi bi-clipboard"></i> Copy</button>
+              <span class="small fg-secondary" id="smsCount"></span>
+              <button class="btn-outline theme-success btn-sm ms-auto" id="logSms"><i class="bi bi-check-lg"></i> Log as sent</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><i class="bi bi-clock-history"></i>Activity <span class="badge badge-subtle theme-primary ms-auto" id="actCount"></span></div>
+        <div class="card-body"><ul class="timeline" id="timeline"></ul></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog class="dialog" id="editDialog" aria-labelledby="editTitle"><form id="editForm">
+  <div class="dialog-header"><h5 class="dialog-title" id="editTitle">Edit contact details</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button></div>
+  <div class="dialog-body">
+    <div class="form-field mb-3"><label class="form-label" for="ePhone">Phone</label><input class="form-control" id="ePhone" type="tel"></div>
+    <div class="form-field mb-3"><label class="form-label" for="eEmail">Email</label><input class="form-control" id="eEmail" type="email"></div>
+    <div class="form-field"><label class="form-label" for="eWebsite">Website</label><input class="form-control" id="eWebsite" type="url" placeholder="https://"></div>
+  </div>
+  <div class="dialog-footer"><button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+    <button type="submit" class="btn-solid theme-primary">Save</button></div>
+</form></dialog>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+ready.then(async () => {
+  const $ = id => document.getElementById(id);
+  const id = +new URLSearchParams(location.search).get("id");
+  let L;
+  try { L = await must(sb.from("restaurants").select("*").eq("id", id).maybeSingle()); } catch (err) { return fail(err); }
+  if (!L) return stopWith("Restaurant not found", `<a href="leads.html">Back to the leads list</a>`);
+
+  STATUSES.forEach(s => $("status").add(new Option(s, s)));
+  D.users.forEach(u => { $("owner").add(new Option(u.name, u.id)); $("fuWho").add(new Option("For " + u.name, u.id)); });
+  $("fuWho").value = D.me.id;
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  $("fuDate").value = tomorrow.toLocaleDateString("en-CA");
+
+  // Saves changes to the restaurant; the database adds the matching timeline line itself.
+  async function save(changes, msg) {
+    try {
+      L = await must(sb.from("restaurants").update(changes).eq("id", L.id).select("*").single());
+      draw(); await timeline();
+      if (msg) toast(msg);
+    } catch (err) { fail(err); draw(); }
+  }
+
+  function draw() {
+    document.title = `${L.name} · Phoenix POS CRM`;
+    $("crumb").textContent = L.name;
+    $("name").textContent = L.name;
+    $("sub").innerHTML = [L.cuisine || "Restaurant", [L.address, L.city, L.zip].filter(Boolean).join(", "), L.found_on && "Found on " + L.found_on]
+      .filter(Boolean).map(esc).join(" · ");
+    $("status").value = L.status;
+    $("owner").value = L.assigned_to ?? "";
+    $("dnc").classList.toggle("d-none", !L.do_not_contact);
+    const site = L.website ? L.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "";
+    const href = L.website && /^https?:\/\//i.test(L.website) ? L.website : "https://" + (L.website || "");
+    $("contact").innerHTML = [
+      ["telephone", L.phone ? `<a href="tel:${esc(L.phone.replace(/[^\d+]/g, ""))}">${esc(L.phone)}</a>` : '<span class="fg-secondary">No phone</span>'],
+      ["envelope", L.email ? `<a href="mailto:${esc(L.email)}">${esc(L.email)}</a>` : '<span class="fg-secondary">No email yet</span>'],
+      ["globe", L.website ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(site)}</a>` : '<span class="fg-secondary">No website</span>'],
+      ["geo-alt", L.address ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([L.name, L.address, L.city, L.zip].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${esc(L.address)}, ${esc(L.zip)}</a>` : '<span class="fg-secondary">No address</span>'],
+      ["clock", L.hours ? `<div class="small" style="min-width:12rem">${fmtHours(L.hours)}</div>` : '<span class="fg-secondary">Hours unknown</span>'],
+    ].map(([icon, html]) => `<li class="list-group-item d-flex gap-3"><i class="bi bi-${icon} fg-secondary"></i><div class="text-break flex-grow-1">${html}</div></li>`).join("");
+
+    $("consent").innerHTML = `
+      <li class="list-group-item d-flex justify-content-between align-items-center"><span><i class="bi bi-envelope"></i> Email</span>
+        ${L.do_not_contact ? '<span class="badge badge-subtle theme-danger">Not allowed</span>' : '<span class="badge badge-subtle theme-success">OK (business address)</span>'}</li>
+      <li class="list-group-item d-flex justify-content-between align-items-center gap-3"><span><i class="bi bi-chat-dots"></i> Texts</span>
+        ${L.sms_consent_at ? `<span class="badge badge-subtle theme-success">Said yes ${fmt(L.sms_consent_at)}</span>` :
+          `<button class="btn-outline theme-secondary btn-sm" id="yesTexts" ${L.do_not_contact ? "disabled" : ""}>Record "yes to texts"</button>`}</li>
+      <li class="list-group-item d-flex justify-content-between align-items-center gap-3"><span><i class="bi bi-slash-circle"></i> Do not contact</span>
+        <button class="btn-${L.do_not_contact ? "outline theme-secondary" : "text theme-danger"} btn-sm" id="dncBtn">${L.do_not_contact ? "Remove" : "Mark"}</button></li>`;
+    if ($("yesTexts")) $("yesTexts").onclick = () => save({ sms_consent_at: new Date().toISOString() }, "Recorded: they said yes to texts");
+    $("dncBtn").onclick = () => save(L.do_not_contact ? { do_not_contact: false } : { do_not_contact: true, sms_consent_at: null },
+      L.do_not_contact ? "Do not contact removed" : "Marked do not contact");
+
+    const smsBlock = L.do_not_contact ? "This restaurant asked not to be contacted." :
+      !L.sms_consent_at ? "No permission to text yet. Ask on a call or by email first, then record their yes under Permission to contact." :
+      !L.phone ? "No phone number on file." : "";
+    $("smsBlocked").textContent = smsBlock;
+    $("smsBlocked").classList.toggle("d-none", !smsBlock);
+    ["smsBody", "copySms", "logSms"].forEach(k => $(k).disabled = !!smsBlock);
+    $("smsto").classList.toggle("disabled", !!smsBlock);
+    ["copyEmail", "logEmail"].forEach(k => $(k).disabled = L.do_not_contact);
+    setMailto(); setSmsto();
+  }
+
+  $("status").onchange = () => save({ status: $("status").value }, `Status: ${$("status").value}`);
+  $("owner").onchange = () => save({ assigned_to: $("owner").value ? +$("owner").value : null }, "Owner updated");
+
+  // Contact details
+  const editDlg = $("editDialog");
+  $("editBtn").onclick = () => {
+    $("ePhone").value = L.phone || ""; $("eEmail").value = L.email || ""; $("eWebsite").value = L.website || "";
+    dialog(editDlg, "show");
+  };
+  $("editForm").onsubmit = async e => {
+    e.preventDefault();
+    const v = k => $(k).value.trim() || null;
+    await dialog(editDlg, "hide");
+    save({ phone: v("ePhone"), email: v("eEmail"), website: v("eWebsite") }, "Contact details saved");
+  };
+
+  // Timeline: everything that happened, newest first, plus tracked emails/texts once sending exists.
+  async function timeline() {
+    try {
+      const [acts, msgs] = await Promise.all([
+        must(sb.from("activities").select("id,type,body,created_at,users(name)").eq("restaurant_id", L.id).order("created_at", { ascending: false }).order("id", { ascending: false })),
+        must(sb.from("messages").select("*").eq("restaurant_id", L.id).order("sent_at", { ascending: false })),
+      ]);
+      $("actCount").textContent = `${acts.length} ${acts.length === 1 ? "entry" : "entries"}`;
+      $("timeline").innerHTML = acts.map(a => `<li><span class="dot"><i class="bi bi-${ACT_ICONS[a.type] || "dot"}"></i></span>
+        <div class="small fg-secondary">${fmt(a.created_at)} · ${esc(a.users?.name || "System")}</div><div style="white-space:pre-line">${esc(a.body)}</div></li>`).join("");
+      if (msgs.length) $("timeline").insertAdjacentHTML("afterbegin", `<li class="ps-0 pb-5"><div class="small fw-semibold mb-1">Message tracking</div>
+        <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th></th><th>Sent</th><th>Delivered</th><th>Opened</th><th>Clicked</th><th>Replied</th><th>Result</th></tr></thead>
+        <tbody>${msgs.map(m => `<tr><td>${chIcon(m.channel)}</td><td>${fmt(m.sent_at) || "—"}</td><td>${fmt(m.delivered_at) || "—"}</td><td>${fmt(m.opened_at) || "—"}</td>
+        <td>${fmt(m.clicked_at) || "—"}</td><td>${fmt(m.replied_at) || "—"}</td><td>${msgBadge(m.status)}</td></tr>`).join("")}</tbody></table></div></li>`);
+    } catch (err) { fail(err); }
+  }
+  async function log(type, body, clear, msg) {
+    if (!body.trim()) return toast("Write something first");
+    try {
+      await must(sb.from("activities").insert({ restaurant_id: L.id, type, body: body.trim() }));
+      clear?.();
+      // A call/email/text can move the status (New → Contacted) and sets "last contacted": refresh both.
+      L = await must(sb.from("restaurants").select("*").eq("id", L.id).single());
+      draw(); await timeline(); toast(msg);
+    } catch (err) { fail(err); }
+  }
+  $("logCall").onclick = () => {
+    const min = $("callMin").value ? ` (${$("callMin").value} min)` : "";
+    const text = $("callText").value.trim();
+    log("call", `${$("callResult").value}${min}${text ? ". " + text : ""}`, () => { $("callText").value = ""; $("callMin").value = ""; }, "Call logged");
+  };
+  $("saveNote").onclick = () => log("note", $("noteText").value, () => $("noteText").value = "", "Note saved");
+
+  // Email and text templates, signed by whoever is logged in.
+  const me = D.me.name;
+  const TEMPLATES = {
+    intro: [`A faster iPad POS for ${L.name}`, `Hi ${L.name} team,\n\nI'm ${me} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering, and fast checkout. Want to try it free for 30 days?\n\n${me}\nPhoenix POS · getphoenixpos.com`],
+    follow: [`Following up: Phoenix POS for ${L.name}`, `Hi again! Just checking whether you had a chance to look at Phoenix POS. Happy to answer any questions.\n\n${me}\nPhoenix POS · getphoenixpos.com`],
+    demo: [`15-minute demo for ${L.name}?`, `Would a quick 15-minute demo this week work? I can come by or do it over video.\n\n${me}\nPhoenix POS · getphoenixpos.com`],
+  };
+  function setMailto() {
+    const q = new URLSearchParams({ subject: $("subject").value, body: $("body").value }).toString().replace(/\+/g, "%20");
+    $("mailto").href = `mailto:${encodeURIComponent(L.email || "")}?${q}`;
+    $("mailto").classList.toggle("disabled", !!L.do_not_contact);
+  }
+  function setSmsto() {
+    $("smsto").href = `sms:${(L.phone || "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent($("smsBody").value)}`;
+  }
+  function setTemplate() { [$("subject").value, $("body").value] = TEMPLATES[$("tpl").value]; setMailto(); }
+  $("tpl").onchange = setTemplate; setTemplate();
+  $("subject").oninput = $("body").oninput = setMailto;
+  $("smsBody").value = `Hi ${L.name}, it's ${me} from Phoenix POS. Want the free trial link? Reply STOP to opt out.`;
+  const smsLen = () => { $("smsCount").textContent = `${$("smsBody").value.length} characters`; setSmsto(); };
+  $("smsBody").oninput = smsLen; smsLen();
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Couldn't copy: select the text and copy it by hand"); }
+  }
+  $("copyEmail").onclick = () => copy(`Subject: ${$("subject").value}\n\n${$("body").value}`);
+  $("copySms").onclick = () => copy($("smsBody").value);
+  $("logEmail").onclick = () => log("email", `Emailed${L.email ? " " + L.email : ""} (from own mailbox): ${$("subject").value}`, null, "Email logged");
+  $("logSms").onclick = () => log("sms", `Texted (from own phone): ${$("smsBody").value}`, null, "Text logged");
+
+  // Follow-ups for this restaurant
+  async function followups() {
+    try {
+      const fus = await must(sb.from("reminders").select("id,due_at,note,user_id").eq("restaurant_id", L.id).is("done_at", null).order("due_at"));
+      $("fuList").innerHTML = fus.map(f => `<li class="list-group-item"><div class="flex-grow-1"><div>${esc(f.note)}</div>
+          <div class="small fg-secondary">${dueLabel(f.due_at)} · ${esc(userName(f.user_id))}</div></div>
+          <button class="btn-outline theme-success btn-sm" data-done="${f.id}" aria-label="Mark done"><i class="bi bi-check-lg"></i></button></li>`).join("") ||
+        `<li class="list-group-item small fg-secondary">No follow-up set.</li>`;
+    } catch (err) { fail(err); }
+  }
+  $("fuList").onclick = async e => {
+    const b = e.target.closest("[data-done]");
+    if (!b) return;
+    try { await must(sb.from("reminders").update({ done_at: new Date().toISOString() }).eq("id", b.dataset.done)); await followups(); toast("Follow-up done"); }
+    catch (err) { fail(err); }
+  };
+  $("fuForm").onsubmit = async e => {
+    e.preventDefault();
+    const due = new Date(`${$("fuDate").value}T${$("fuTime").value}`);
+    try {
+      await must(sb.from("reminders").insert({ restaurant_id: L.id, user_id: +$("fuWho").value, due_at: due.toISOString(), note: $("fuNote").value.trim() }));
+      $("fuNote").value = ""; await followups(); toast("Follow-up added");
+    } catch (err) { fail(err); }
+  };
+
+  draw();
+  await Promise.all([timeline(), followups()]);
+});
+</script>
+</body>
+</html>

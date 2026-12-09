@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leads · Phoenix POS CRM</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+  <link href="assets/phoenix.css" rel="stylesheet">
+</head>
+<body class="bg-2 px-loading" data-page="leads">
+<main class="container-fluid py-7 md:px-7">
+  <div class="px-pagehead">
+    <div><h1>Leads <span class="badge badge-subtle theme-primary align-middle fs-xs" id="countLabel"></span></h1>
+      <p>Tap a restaurant to see its history, log a call or set a follow-up.</p></div>
+    <div class="d-flex gap-3">
+      <button class="btn-solid theme-primary btn-sm" data-bs-toggle="dialog" data-bs-target="#addDialog"><i class="bi bi-plus-lg"></i> Add lead</button>
+    </div>
+  </div>
+
+  <div class="card mb-5"><div class="card-body py-3">
+    <div class="row g-3 align-items-center">
+      <div class="md:col-4"><input id="q" class="form-control form-control-sm" type="search" placeholder="Search name, address, phone, cuisine…" aria-label="Search"></div>
+      <div class="col-6 md:col-2"><select id="fStatus" class="form-control form-control-sm" aria-label="Status"><option value="">All statuses</option></select></div>
+      <div class="col-6 md:col-2"><select id="fZip" class="form-control form-control-sm" aria-label="ZIP"><option value="">All ZIPs</option></select></div>
+      <div class="col-6 md:col-2"><select id="fOwner" class="form-control form-control-sm" aria-label="Owner"><option value="">Anyone</option><option value="-">Unassigned</option></select></div>
+      <div class="col-6 md:col-2"><select id="fSort" class="form-control form-control-sm" aria-label="Sort">
+        <option value="near">Closest to E Oakey</option><option value="name">Name A–Z</option><option value="recent">Last contacted</option>
+      </select></div>
+    </div>
+  </div></div>
+
+  <div id="bulk" class="d-none"><div class="alert theme-primary py-3 d-flex align-items-center gap-3 flex-wrap">
+    <span id="bulkCount"></span>
+    <div>
+      <button class="btn-outline theme-primary btn-sm" type="button" data-bs-toggle="menu" aria-expanded="false">Assign to <i class="bi bi-chevron-down"></i></button>
+      <div class="menu" id="assignMenu"></div>
+    </div>
+    <button class="btn-outline theme-primary btn-sm" id="exportBtn"><i class="bi bi-download"></i> Download CSV</button>
+    <button class="btn-text theme-primary btn-sm" id="clearBtn">Clear selection</button>
+  </div></div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+          <th style="width:2rem"><input type="checkbox" class="check" id="all" aria-label="Select this page"></th>
+          <th>Restaurant</th><th>Phone</th><th class="d-none lg:d-table-cell">Address</th><th>ZIP</th>
+          <th>Status</th><th class="d-none md:d-table-cell">Owner</th><th class="d-none md:d-table-cell">Last contact</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <span class="small fg-secondary" id="pageLabel"></span>
+      <nav aria-label="Pages"><ul class="pagination pagination-sm mb-0" id="pager"></ul></nav>
+    </div>
+  </div>
+</main>
+
+<dialog class="dialog" id="addDialog" aria-labelledby="addDialogLabel"><form id="addForm">
+  <div class="dialog-header"><h5 class="dialog-title" id="addDialogLabel">Add a lead by hand</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button></div>
+  <div class="dialog-body">
+    <div class="form-field mb-3"><label class="form-label" for="newName">Restaurant name</label><input class="form-control" id="newName" required></div>
+    <div class="row g-3 mb-3">
+      <div class="col form-field"><label class="form-label" for="newPhone">Phone</label><input class="form-control" id="newPhone" type="tel"></div>
+      <div class="col form-field"><label class="form-label" for="newEmail">Email</label><input class="form-control" id="newEmail" type="email"></div>
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col-8 form-field"><label class="form-label" for="newAddress">Address</label><input class="form-control" id="newAddress"></div>
+      <div class="col-4 form-field"><label class="form-label" for="newZip">ZIP</label><input class="form-control" id="newZip" inputmode="numeric" maxlength="5"></div>
+    </div>
+    <div class="form-text">For walk-ins and referrals. It's assigned to you.</div>
+  </div>
+  <div class="dialog-footer"><button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+    <button type="submit" class="btn-solid theme-primary" id="addSave">Save lead</button></div>
+</form></dialog>
+
+<script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+ready.then(() => {
+  const PER_PAGE = 25;
+  let page = 1;
+  const selected = new Set();
+  const $ = id => document.getElementById(id);
+  STATUSES.forEach(s => $("fStatus").add(new Option(s, s)));
+  [...new Set(D.leads.map(l => l.zip).filter(Boolean))].sort().forEach(z => $("fZip").add(new Option(z, z)));
+  D.users.forEach(u => $("fOwner").add(new Option(u.name, u.id)));
+  $("assignMenu").innerHTML = D.users.map(u => `<a class="menu-item" href="#" data-user="${u.id}">${esc(u.name)}</a>`).join("") +
+    `<hr class="menu-divider"><a class="menu-item" href="#" data-user="">Nobody</a>`;
+
+  // Filters live in the address (?status=Won&q=taco) so a filtered list can be bookmarked or reloaded.
+  const params = new URLSearchParams(location.search);
+  ["q", "status:fStatus", "zip:fZip", "owner:fOwner", "sort:fSort"].forEach(k => {
+    const [key, id] = k.split(":"), v = params.get(key);
+    if (v) $(id || key).value = v;
+  });
+  page = Math.max(1, +params.get("page") || 1);
+  function saveFilters() {
+    const p = new URLSearchParams();
+    if ($("q").value.trim()) p.set("q", $("q").value.trim());
+    if ($("fStatus").value) p.set("status", $("fStatus").value);
+    if ($("fZip").value) p.set("zip", $("fZip").value);
+    if ($("fOwner").value) p.set("owner", $("fOwner").value);
+    if ($("fSort").value !== "near") p.set("sort", $("fSort").value);
+    if (page > 1) p.set("page", page);
+    history.replaceState(null, "", "leads.html" + (p.size ? "?" + p : ""));
+  }
+
+  function filtered() {
+    const q = $("q").value.trim().toLowerCase(), owner = $("fOwner").value;
+    const list = D.leads.filter(l =>
+      (!q || [l.name, l.address, l.phone, l.cuisine].join(" ").toLowerCase().includes(q)) &&
+      (!$("fStatus").value || l.status === $("fStatus").value) &&
+      (!$("fZip").value || l.zip === $("fZip").value) &&
+      (!owner || (owner === "-" ? !l.assigned_to : l.assigned_to === +owner)));
+    const sort = $("fSort").value;
+    if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "recent") list.sort((a, b) => (b.last_contact || "").localeCompare(a.last_contact || ""));
+    else list.sort((a, b) => a.distance_m - b.distance_m);
+    return list;
+  }
+
+  function render() {
+    const list = filtered();
+    const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    page = Math.min(page, pages);
+    const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    $("countLabel").textContent = `${list.length.toLocaleString("en-US")} of ${D.leads.length.toLocaleString("en-US")}`;
+    $("rows").innerHTML = shown.map(l => `
+      <tr data-href="lead.html?id=${l.id}">
+        <td onclick="event.stopPropagation()"><input type="checkbox" class="check pick" value="${l.id}" ${selected.has(l.id) ? "checked" : ""} aria-label="Select ${esc(l.name)}"></td>
+        <td><div class="fw-semibold">${esc(l.name)} ${l.do_not_contact ? '<i class="bi bi-slash-circle fg-danger" title="Do not contact"></i>' : ""}</div>
+            <div class="small fg-secondary">${esc(l.cuisine || "")}</div></td>
+        <td class="text-nowrap">${esc(l.phone) || '<span class="fg-secondary">—</span>'}</td>
+        <td class="d-none lg:d-table-cell small">${esc(l.address)}</td>
+        <td>${esc(l.zip)}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td class="d-none md:d-table-cell">${esc(l.assigned || "—")}</td>
+        <td class="d-none md:d-table-cell small fg-secondary">${ago(l.last_contact)}</td>
+      </tr>`).join("") || `<tr><td colspan="8" class="text-center fg-secondary py-7">No leads match these filters.</td></tr>`;
+    $("pageLabel").textContent = list.length ? `Showing ${(page - 1) * PER_PAGE + 1}–${(page - 1) * PER_PAGE + shown.length}` : "";
+    const nums = [...Array(pages).keys()].map(i => i + 1).filter(i => i === 1 || i === pages || Math.abs(i - page) <= 2);
+    $("pager").innerHTML = nums.map((i, k) => (k && i - nums[k - 1] > 1 ? '<li class="page-item disabled"><span class="page-link">…</span></li>' : "") +
+      `<li class="page-item ${i === page ? "active" : ""}"><a class="page-link" href="#" data-p="${i}">${i}</a></li>`).join("");
+    $("all").checked = shown.length > 0 && shown.every(l => selected.has(l.id));
+    linkRows();
+    document.querySelectorAll(".pick").forEach(cb => cb.onchange = () => {
+      cb.checked ? selected.add(+cb.value) : selected.delete(+cb.value); bulk();
+    });
+    saveFilters();
+  }
+  function bulk() {
+    $("bulk").classList.toggle("d-none", !selected.size);
+    $("bulkCount").textContent = `${selected.size} selected`;
+  }
+  ["q", "fStatus", "fZip", "fOwner", "fSort"].forEach(id => $(id).addEventListener("input", () => { page = 1; render(); }));
+  $("pager").onclick = e => { if (e.target.dataset.p) { e.preventDefault(); page = +e.target.dataset.p; render(); } };
+  $("all").onchange = e => {
+    document.querySelectorAll(".pick").forEach(cb => { cb.checked = e.target.checked; e.target.checked ? selected.add(+cb.value) : selected.delete(+cb.value); });
+    bulk();
+  };
+  $("clearBtn").onclick = () => { selected.clear(); bulk(); render(); };
+
+  $("assignMenu").onclick = async e => {
+    const item = e.target.closest("[data-user]");
+    if (!item) return;
+    e.preventDefault();
+    const uid = item.dataset.user ? +item.dataset.user : null, ids = [...selected];
+    try {
+      await must(sb.from("restaurants").update({ assigned_to: uid }).in("id", ids));
+      D.allLeads.filter(l => selected.has(l.id)).forEach(l => { l.assigned_to = uid; l.assigned = userName(uid); });
+      toast(`Assigned ${ids.length} lead${ids.length === 1 ? "" : "s"} to ${uid ? userName(uid) : "nobody"}`);
+      selected.clear(); bulk(); render();
+    } catch (err) { fail(err); }
+  };
+
+  // Download the selected leads as a CSV file (opens in Excel or Google Sheets).
+  $("exportBtn").onclick = () => {
+    const cols = [["Name", "name"], ["Phone", "phone"], ["Email", "email"], ["Cuisine", "cuisine"], ["Address", "address"],
+      ["City", "city"], ["ZIP", "zip"], ["Website", "website"], ["Status", "status"], ["Owner", "assigned"], ["Last contact", "last_contact"]];
+    const cell = v => /[",\n]/.test(v = String(v ?? "")) ? `"${v.replace(/"/g, '""')}"` : v;
+    const rows = D.allLeads.filter(l => selected.has(l.id));
+    const csv = [cols.map(c => c[0]).join(","), ...rows.map(l => cols.map(c => cell(l[c[1]])).join(","))].join("\r\n");
+    const a = Object.assign(document.createElement("a"), {
+      href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
+      download: `phoenix-leads-${new Date().toLocaleDateString("en-CA")}.csv`,
+    });
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  $("addForm").onsubmit = async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim() || null;
+    $("addSave").disabled = true;
+    try {
+      const row = await must(sb.from("restaurants").insert({
+        name: v("newName"), phone: v("newPhone"), email: v("newEmail"), address: v("newAddress"), zip: v("newZip"),
+        city: "Las Vegas", found_on: "Added by hand", assigned_to: D.me.id,
+      }).select("id").single());
+      await must(sb.from("activities").insert({ restaurant_id: row.id, type: "note", body: "Added by hand" }));
+      location.href = `lead.html?id=${row.id}`;
+    } catch (err) { $("addSave").disabled = false; fail(err); }
+  };
+  render();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+// Phoenix POS CRM: shared code for every page (Bootstrap 6, no build step).
+// Talks to Supabase with the publishable key; the database's rules decide what the signed-in person may do.
+// Each page waits for `ready` (signed in + data loaded), then draws itself.
+
+// Bootstrap 6 ships as an ES module with no window.bootstrap global: import classes from the same CDN file.
+const BS_URL = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js";
+const sb = supabase.createClient(CRM_CONFIG.url, CRM_CONFIG.key);
+const CENTER = [36.1515, -115.1514];   // E Oakey Blvd / Las Vegas Blvd S, for "closest first"
+const STATUSES = ["New", "Contacted", "Interested", "Demo Booked", "Won", "Lost", "Not a Fit"];
+const D = { users: [], leads: [], allLeads: [], me: null, email: "" };
+
+// Dark is the default, like the Phoenix POS app. The moon button switches and remembers the choice.
+document.documentElement.dataset.bsTheme = localStorage.getItem("px-theme") || "dark";
+// "All Leads / My Leads" switch. Pages with data-scope="off" (one restaurant) ignore it.
+const SCOPE = localStorage.getItem("px-scope") || "all";
+
+const STATUS_COLORS = {
+  "New": "secondary", "Contacted": "info", "Interested": "primary", "Demo Booked": "warning",
+  "Won": "success", "Lost": "danger", "Not a Fit": "inverse",
+};
+const MSG_COLORS = {
+  "Queued": "secondary", "Sent": "secondary", "Delivered": "info", "Opened": "primary", "Clicked": "primary",
+  "Replied": "success", "Bounced": "danger", "Unsubscribed": "inverse",
+};
+const ACT_ICONS = {
+  email: "envelope", sms: "chat-dots", call: "telephone", note: "sticky", status: "flag", import: "box-arrow-in-down",
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function statusBadge(s) { return `<span class="badge badge-subtle theme-${STATUS_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
+function msgBadge(s) { return `<span class="badge badge-subtle theme-${MSG_COLORS[s] || "secondary"}">${esc(s)}</span>`; }
+function chIcon(ch) { return ch === "sms" ? '<i class="bi bi-chat-dots" title="Text"></i>' : '<i class="bi bi-envelope" title="Email"></i>'; }
+function userName(id) { return D.users.find(u => u.id === id)?.name || ""; }
+function fmt(t) {
+  if (!t) return "";
+  const d = new Date(t);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " " +
+    d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function ago(t) {
+  if (!t) return "—";
+  const days = Math.round((startOfDay(new Date()) - startOfDay(t)) / 86400000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+}
+// "Overdue", "Today 2:00 PM", "Tomorrow 9:00 AM", "Fri Dec 12 9:00 AM"
+function dueLabel(t) {
+  const d = new Date(t), days = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (d < new Date() ) return `<span class="fg-danger fw-semibold">Overdue</span> <span class="fg-secondary">· ${fmt(t)}</span>`;
+  if (days === 0) return `<span class="fg-warning fw-semibold">Today</span> ${time}`;
+  if (days === 1) return `Tomorrow ${time}`;
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + " " + time;
+}
+function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
+function metersBetween(lat1, lng1, lat2, lng2) {
+  const r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2) ** 2 +
+    Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lng2 - lng1) * r / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(a));
+}
+
+// Runs a Supabase query and throws its error, so one try/catch per page covers everything.
+async function must(query) {
+  const { data, error, count } = await query;
+  if (error) throw error;
+  return count !== null && count !== undefined && data === null ? count : data;
+}
+
+function toast(text, kind = "") {
+  let box = document.getElementById("toasts");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "toasts";
+    box.className = "toast-container position-fixed bottom-0 end-0 p-5";
+    document.body.appendChild(box);
+  }
+  const el = document.createElement("div");
+  el.className = "toast" + (kind ? ` theme-${kind}` : "");
+  el.setAttribute("role", "status");
+  el.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body">${esc(text)}</div>
+    <button type="button" class="btn-close me-3 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
+  box.appendChild(el);
+  import(BS_URL).then(({ Toast }) => new Toast(el, { delay: kind === "danger" ? 8000 : 3500 }).show());
+}
+function fail(err) {
+  console.error(err);
+  toast("Couldn't save or load: " + (err?.message || err), "danger");
+}
+
+// Whole-page message (signed in but not on the team, or the database can't be reached).
+function stopWith(title, html) {
+  document.body.classList.remove("px-loading");
+  document.querySelector("main").innerHTML = `<div class="card mx-auto mt-12" style="max-width:34rem"><div class="card-body gap-3">
+    <h1 class="fs-xl mb-0">${esc(title)}</h1><div>${html}</div>
+    <div><button class="btn-outline theme-secondary btn-sm" onclick="signOut()"><i class="bi bi-box-arrow-right"></i> Sign out</button></div></div></div>`;
+}
+async function signOut() { await sb.auth.signOut(); location.replace("login.html"); }
+
+// All restaurants, fetched in parallel pages of 1,000 (the most Supabase returns per request).
+const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng";
+async function loadLeads() {
+  const total = await must(sb.from("restaurants").select("id", { count: "exact", head: true }));
+  const pages = await Promise.all([...Array(Math.ceil(total / 1000)).keys()].map(i =>
+    must(sb.from("restaurants").select(LEAD_COLS).order("id").range(i * 1000, i * 1000 + 999))));
+  return pages.flat().map(toLead);
+}
+function toLead(r) {
+  return {
+    ...r, assigned: userName(r.assigned_to), last_contact: r.last_contact_at, sms_consent: r.sms_consent_at,
+    distance_m: r.lat == null ? Infinity : metersBetween(CENTER[0], CENTER[1], r.lat, r.lng),
+  };
+}
+
+const ready = (async () => {
+  if (CRM_CONFIG.key.startsWith("PASTE_")) {
+    stopWith("Almost there", "The Supabase publishable key isn't set yet. Put it in <code>app/assets/config.js</code>.");
+    return new Promise(() => {});
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    const here = location.pathname.split("/").pop() + location.search;
+    location.replace("login.html?next=" + encodeURIComponent(here));
+    return new Promise(() => {});
+  }
+  D.email = session.user.email || "";
+  D.users = await must(sb.from("users").select("id,name,email").order("id"));
+  D.me = D.users.find(u => u.email && u.email.toLowerCase() === D.email.toLowerCase());
+  layout();
+  if (!D.me) {
+    stopWith("Not on the team list yet", `You're signed in as <strong>${esc(D.email)}</strong>, but that email isn't in the CRM's
+      users table, so the database shows you nothing. Ask Anu to add it.`);
+    return new Promise(() => {});
+  }
+  if (document.body.dataset.leads !== "off") {
+    D.allLeads = D.leads = await loadLeads();
+    if (SCOPE === "mine" && document.body.dataset.scope !== "off") D.leads = D.allLeads.filter(l => l.assigned_to === D.me.id);
+  }
+  document.body.classList.remove("px-loading");
+})().catch(err => {
+  console.error(err);
+  stopWith("Couldn't reach the database", `<p>${esc(err?.message || err)}</p><p class="fg-secondary small mb-0">If this keeps happening,
+    the free Supabase project may be paused after a week without use: open it at supabase.com and press Restore.</p>`);
+  return new Promise(() => {});
+});
+
+// Top bar + floating bottom tab bar, laid out like the Phoenix POS app. <body data-page="leads"> marks the active tab.
+function layout() {
+  const page = document.body.dataset.page;
+  const tabs = [
+    ["index.html", "dashboard", "speedometer2", "Dashboard"],
+    ["leads.html", "leads", "shop", "Leads"],
+    ["outreach.html", "outreach", "send", "Outreach"],
+    ["import.html", "import", "upload", "Import"],
+  ];
+  const dark = document.documentElement.dataset.bsTheme === "dark";
+  const who = D.me?.name || D.email;
+  const top = document.createElement("header");
+  top.className = "px-topbar";
+  top.innerHTML = `
+    <a class="px-brand" href="index.html"><span class="px-logo" aria-hidden="true"><i class="bi bi-fire"></i></span>
+      <span>Phoenix POS <small>CRM</small></span></a>
+    <div class="px-seg" role="group" aria-label="Which leads">
+      <button type="button" data-scope="all" class="${SCOPE === "all" ? "active" : ""}">All Leads</button>
+      <button type="button" data-scope="mine" class="${SCOPE === "mine" ? "active" : ""}">My Leads</button>
+    </div>
+    <div class="px-right">
+      <span class="px-chip"><i class="bi bi-person-circle"></i> ${esc(who)}</span>
+      <button type="button" class="px-iconbtn" id="themeBtn" aria-label="Switch to ${dark ? "light" : "dark"} mode">
+        <i class="bi bi-${dark ? "moon" : "sun"}"></i></button>
+    </div>`;
+  const dock = document.createElement("nav");
+  dock.className = "px-dock";
+  dock.setAttribute("aria-label", "Main");
+  dock.innerHTML = tabs.map(([href, key, icon, label]) =>
+    `<a href="${href}" class="${key === page ? "active" : ""}" ${key === page ? 'aria-current="page"' : ""}><i class="bi bi-${icon}"></i>${label}</a>`).join("") +
+    `<button type="button" data-bs-toggle="menu" data-bs-placement="top-end" aria-expanded="false"><i class="bi bi-three-dots"></i>More</button>
+     <div class="menu">
+       <h6 class="menu-header">Signed in as ${esc(who)}</h6>
+       <a class="menu-item" href="#" id="pwItem"><i class="bi bi-key"></i> Change password</a>
+       <hr class="menu-divider">
+       <a class="menu-item" href="#" id="outItem"><i class="bi bi-box-arrow-right"></i> Sign out</a>
+     </div>`;
+  document.body.prepend(top);
+  document.body.appendChild(dock);
+  document.body.insertAdjacentHTML("beforeend", `
+    <dialog class="dialog" id="pwDialog" aria-labelledby="pwTitle"><form id="pwForm">
+      <div class="dialog-header"><h5 class="dialog-title" id="pwTitle">Change your password</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button></div>
+      <div class="dialog-body">
+        <div class="form-field mb-3"><label class="form-label" for="pw1">New password</label>
+          <input class="form-control" type="password" id="pw1" minlength="10" autocomplete="new-password" required></div>
+        <div class="form-field"><label class="form-label" for="pw2">Type it again</label>
+          <input class="form-control" type="password" id="pw2" minlength="10" autocomplete="new-password" required></div>
+        <div class="form-text">At least 10 characters.</div>
+      </div>
+      <div class="dialog-footer"><button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+        <button type="submit" class="btn-solid theme-primary">Save password</button></div>
+    </form></dialog>`);
+  top.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => {
+    localStorage.setItem("px-scope", b.dataset.scope);
+    location.reload();
+  });
+  top.querySelector("#themeBtn").onclick = () => {
+    localStorage.setItem("px-theme", dark ? "light" : "dark");
+    location.reload();
+  };
+  document.getElementById("outItem").onclick = e => { e.preventDefault(); signOut(); };
+  const pw = document.getElementById("pwDialog");
+  document.getElementById("pwItem").onclick = e => { e.preventDefault(); dialog(pw, "show"); };
+  document.getElementById("pwForm").onsubmit = async e => {
+    e.preventDefault();
+    const a = document.getElementById("pw1").value, b = document.getElementById("pw2").value;
+    if (a !== b) return toast("The two passwords don't match", "danger");
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) return toast(error.message, "danger");
+    dialog(pw, "hide"); e.target.reset(); toast("Password changed");
+  };
+}
+
+// TomTom gives hours as "2026-12-07 13:00-22:00; 2026-12-08 ..." for the next 7 days: show "Mon 1 PM–10 PM".
+function fmtHours(h) {
+  const parts = (h || "").split(";").map(s => s.trim()).filter(Boolean);
+  const re = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
+  if (!parts.length || !parts.every(p => re.test(p))) return esc(h);
+  const t = (hh, mm) => {
+    const n = +hh % 24, ap = n < 12 ? "AM" : "PM", h12 = n % 12 || 12;
+    return h12 + (mm !== "00" ? ":" + mm : "") + " " + ap;
+  };
+  const byDay = {};
+  parts.forEach(p => {
+    const [, date, h1, m1, h2, m2] = p.match(re);
+    const day = new Date(date + "T12:00").toLocaleDateString("en-US", { weekday: "short" });
+    (byDay[day] = byDay[day] || []).push(`${t(h1, m1)}–${t(h2, m2)}`);
+  });
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(d =>
+    `<div class="d-flex justify-content-between"><span>${d}</span><span>${byDay[d] ? byDay[d].join(", ") : `<span class="fg-secondary">${Object.keys(byDay).length >= 4 ? "Closed" : "?"}</span>`}</span></div>`).join("");
+}
+
+// Open or close a Bootstrap <dialog> from code.
+function dialog(el, action) { return import(BS_URL).then(({ Dialog }) => Dialog.getOrCreateInstance(el)[action]()); }
+
+// Clickable table rows (tr data-href).
+function linkRows(root = document) {
+  root.querySelectorAll("tr[data-href]").forEach(tr => tr.onclick = () => location.href = tr.dataset.href);
+}
