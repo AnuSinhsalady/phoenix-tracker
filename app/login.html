@@ -39,7 +39,7 @@
   document.documentElement.dataset.bsTheme = localStorage.getItem("px-theme") || "dark";
   const sb = supabase.createClient(CRM_CONFIG.url, CRM_CONFIG.key);
   const next = new URLSearchParams(location.search).get("next") || "index.html";
-  const safeNext = /^[\w-]+\.html(\?[\w=&%.-]*)?$/.test(next) ? next : "index.html";   // only pages of this app
+  const safeNext = /^[\w-]+(\.html)?(\?[\w=&%.-]*)?$/.test(next) ? next : "index.html";   // only pages of this app
   const err = document.getElementById("err");
   sb.auth.getSession().then(({ data }) => { if (data.session) location.replace(safeNext); });
   document.getElementById("form").onsubmit = async e => {

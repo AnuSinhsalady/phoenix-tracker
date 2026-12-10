@@ -28,3 +28,7 @@ table can read or change anything. `crm/check_access.py` tests those rules again
 
 **Who can sign in:** add the person in Supabase > Authentication > Users (Create new user, auto confirm),
 then put the same email in the `users` table.
+
+**Online:** https://phoenix-crm.anusinhsalady.workers.dev (Cloudflare Workers, static files only).
+To publish changes, from this folder: `cf deploy .` (needs `cf auth login` once).
+`_headers` sets the security headers; `.assetsignore` keeps README and package.json offline.

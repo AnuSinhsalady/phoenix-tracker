@@ -1,0 +1,5 @@
+{
+  "name": "phoenix-crm",
+  "private": true,
+  "description": "Phoenix POS CRM: static site served by Cloudflare (cf deploy from this folder)"
+}
