@@ -18,7 +18,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import requests
 from bs4 import BeautifulSoup
@@ -57,7 +57,7 @@ def extract_email(html: str, page_domain: str) -> str | None:
     soup = BeautifulSoup(html, "html.parser")
     candidates = []
     for a in soup.find_all("a", href=re.compile(r"^mailto:", re.I)):
-        addr = a["href"][7:].split("?")[0].strip()
+        addr = unquote(a["href"][7:].split("?")[0]).strip()
         if addr:
             candidates.append(addr)
     candidates += EMAIL_RE.findall(soup.get_text(" "))
