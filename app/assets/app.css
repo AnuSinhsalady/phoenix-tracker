@@ -21,3 +21,30 @@ body.px-loading::after { content: ""; position: fixed; left: 50%; top: 45%; widt
 @keyframes px-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { body.px-loading::after { animation-duration: 3s; } }
 .followups .list-group-item { display: flex; gap: .75rem; align-items: flex-start; }
+
+/* ---- Leads split view (like the POS item editor): list 40%, restaurant page 60% ---- */
+.px-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.px-split-detail { display: none; }
+@media (min-width: 768px) {
+  .px-split.open { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1.25rem; }
+  .px-split.open .px-split-detail {
+    display: block; position: sticky; top: 4.6rem;
+    height: calc(100dvh - 4.6rem - var(--px-dock-h) - 2rem);
+    border: 1px solid var(--bs-border-color); border-radius: 1rem; overflow: hidden; background: var(--bs-bg-2);
+    box-shadow: 0 10px 30px rgb(0 0 0 / .25);
+  }
+  .px-split.open .sp-hide { display: none !important; }
+  /* Filters: two per row in the narrow list, search on its own row */
+  .px-split.open #filters > * { flex: 1 1 40% !important; width: auto !important; max-width: none !important; }
+  .px-split.open #filters > :first-child { flex-basis: 100% !important; }
+}
+.px-split-detail iframe { display: block; width: 100%; height: 100%; border: 0; }
+.table tbody tr.px-active > * { background: var(--bs-primary-bg-subtle); box-shadow: inset 3px 0 0 var(--bs-primary-base); }
+.table tbody tr.px-active > *:not(:first-child) { box-shadow: none; }
+
+/* ---- Restaurant page shown inside the split panel ---- */
+.embed-only { display: none !important; }
+body.px-embed { padding-bottom: 1rem; }
+body.px-embed .embed-only { display: inline-flex !important; }
+body.px-embed .breadcrumb { display: none; }
+body.px-embed main { padding: 1.25rem !important; }

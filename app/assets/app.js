@@ -13,6 +13,10 @@ const D = { users: [], leads: [], allLeads: [], me: null, email: "" };
 document.documentElement.dataset.bsTheme = localStorage.getItem("px-theme") || "dark";
 // "All Leads / My Leads" switch. Pages with data-scope="off" (one restaurant) ignore it.
 const SCOPE = localStorage.getItem("px-scope") || "all";
+// ?embed=1: the restaurant page shown inside the Leads split view. No top bar or dock; it tells the list about changes.
+const EMBED = new URLSearchParams(location.search).has("embed") && window.parent !== window;
+if (EMBED) document.body.classList.add("px-embed");
+function tellParent(msg) { if (EMBED) window.parent.postMessage(msg, location.origin); }
 
 const STATUS_COLORS = {
   "New": "secondary", "Contacted": "info", "Interested": "primary", "Demo Booked": "warning",
@@ -142,6 +146,7 @@ const ready = (async () => {
   }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
+    if (EMBED) { window.top.location.replace("login.html?next=leads.html"); return new Promise(() => {}); }
     const here = location.pathname.split("/").pop() + location.search;
     location.replace("login.html?next=" + encodeURIComponent(here));
     return new Promise(() => {});
@@ -169,6 +174,7 @@ const ready = (async () => {
 
 // Top bar + floating bottom tab bar, laid out like the Phoenix POS app. <body data-page="leads"> marks the active tab.
 function layout() {
+  if (EMBED) return;
   const page = document.body.dataset.page;
   const tabs = [
     ["index.html", "dashboard", "speedometer2", "Dashboard"],

@@ -6,21 +6,23 @@
   <title>Leads · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261209" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261209" rel="stylesheet">
+  <link href="assets/app.css?v=20261210" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261210" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads">
 <main class="container-fluid py-7 md:px-7">
+<div class="px-split" id="split">
+<div class="px-split-list">
   <div class="px-pagehead">
     <div><h1>Leads <span class="badge badge-subtle theme-primary align-middle fs-xs" id="countLabel"></span></h1>
-      <p>Tap a restaurant to see its history, log a call or set a follow-up.</p></div>
+      <p>Tap a restaurant to open it beside the list: log a call, set a follow-up, then tap the next one.</p></div>
     <div class="d-flex gap-3">
       <button class="btn-solid theme-primary btn-sm" data-bs-toggle="dialog" data-bs-target="#addDialog"><i class="bi bi-plus-lg"></i> Add lead</button>
     </div>
   </div>
 
   <div class="card mb-5"><div class="card-body py-3">
-    <div class="row g-3 align-items-center">
+    <div class="row g-3 align-items-center" id="filters">
       <div class="md:col-12 lg:col-3"><input id="q" class="form-control form-control-sm" type="search" placeholder="Search name, address, phone, cuisine…" aria-label="Search"></div>
       <div class="col-6 md:col"><select id="fStatus" class="form-control form-control-sm" aria-label="Status"><option value="">All statuses</option></select></div>
       <div class="col-6 md:col"><select id="fAge" class="form-control form-control-sm" aria-label="How new">
@@ -52,8 +54,8 @@
       <table class="table table-hover align-middle mb-0">
         <thead><tr>
           <th style="width:2rem"><input type="checkbox" class="check" id="all" aria-label="Select this page"></th>
-          <th>Restaurant</th><th>Phone</th><th class="d-none lg:d-table-cell">Address</th><th>ZIP</th>
-          <th>Status</th><th class="d-none md:d-table-cell">Owner</th><th class="d-none md:d-table-cell">Last contact</th>
+          <th>Restaurant</th><th>Phone</th><th class="d-none lg:d-table-cell sp-hide">Address</th><th class="sp-hide">ZIP</th>
+          <th>Status</th><th class="d-none md:d-table-cell sp-hide">Owner</th><th class="d-none md:d-table-cell sp-hide">Last contact</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -63,6 +65,9 @@
       <nav aria-label="Pages"><ul class="pagination pagination-sm mb-0" id="pager"></ul></nav>
     </div>
   </div>
+</div>
+<aside class="px-split-detail" id="detail" aria-label="Restaurant details"><iframe id="detailFrame" title="Restaurant details"></iframe></aside>
+</div>
 </main>
 
 <dialog class="dialog" id="addDialog" aria-labelledby="addDialogLabel"><form id="addForm">
@@ -86,8 +91,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261209"></script>
-<script src="assets/app.js?v=20261209"></script>
+<script src="assets/config.js?v=20261210"></script>
+<script src="assets/app.js?v=20261210"></script>
 <script>
 ready.then(() => {
   const PER_PAGE = 25;
@@ -107,6 +112,40 @@ ready.then(() => {
     if (v) $(id || key).value = v;
   });
   page = Math.max(1, +params.get("page") || 1);
+
+  // Split view: the restaurant page opens in a panel beside the list (60/40), like the POS item editor.
+  // Phones (narrower than 768px) open the full page instead.
+  let openId = null;
+  const wide = matchMedia("(min-width: 768px)");
+  function openLead(id) {
+    if (!wide.matches) { location.href = `lead.html?id=${id}`; return; }
+    if (id !== openId) $("detailFrame").src = `lead.html?id=${id}&embed=1`;
+    openId = id;
+    $("split").classList.add("open");
+    document.querySelectorAll("#rows tr[data-id]").forEach(tr => tr.classList.toggle("px-active", +tr.dataset.id === id));
+    saveFilters();
+  }
+  function closeLead() {
+    if (!openId) return;
+    openId = null;
+    $("split").classList.remove("open");
+    $("detailFrame").src = "about:blank";
+    document.querySelectorAll("#rows tr.px-active").forEach(tr => tr.classList.remove("px-active"));
+    saveFilters();
+  }
+  // The panel reports saves (status, owner, a logged call...) so the list row updates without reloading.
+  window.addEventListener("message", e => {
+    if (e.origin !== location.origin || e.source !== $("detailFrame").contentWindow) return;
+    if (e.data?.type === "px-close") closeLead();
+    if (e.data?.type === "px-lead" && e.data.lead) {
+      const l = D.allLeads.find(x => x.id === e.data.lead.id);
+      if (l) { Object.assign(l, toLead(e.data.lead)); render(); }
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && openId && !document.querySelector("dialog[open]") && !e.target.closest("input, select, textarea")) closeLead();
+  });
+  wide.addEventListener("change", () => { if (!wide.matches) closeLead(); });
   function saveFilters() {
     const p = new URLSearchParams();
     if ($("q").value.trim()) p.set("q", $("q").value.trim());
@@ -116,6 +155,7 @@ ready.then(() => {
     if ($("fOwner").value) p.set("owner", $("fOwner").value);
     if ($("fSort").value !== "near") p.set("sort", $("fSort").value);
     if (page > 1) p.set("page", page);
+    if (openId) p.set("open", openId);
     history.replaceState(null, "", "leads.html" + (p.size ? "?" + p : ""));
   }
 
@@ -144,23 +184,23 @@ ready.then(() => {
     const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
     $("countLabel").textContent = `${list.length.toLocaleString("en-US")} of ${D.leads.length.toLocaleString("en-US")}`;
     $("rows").innerHTML = shown.map(l => `
-      <tr data-href="lead.html?id=${l.id}">
+      <tr data-id="${l.id}" class="${l.id === openId ? "px-active" : ""}">
         <td onclick="event.stopPropagation()"><input type="checkbox" class="check pick" value="${l.id}" ${selected.has(l.id) ? "checked" : ""} aria-label="Select ${esc(l.name)}"></td>
         <td><div class="fw-semibold">${esc(l.name)} ${newBadge(l)} ${l.do_not_contact ? '<i class="bi bi-slash-circle fg-danger" title="Do not contact"></i>' : ""}</div>
             <div class="small fg-secondary">${esc(l.cuisine || "")}</div></td>
         <td class="text-nowrap">${esc(l.phone) || '<span class="fg-secondary">—</span>'}</td>
-        <td class="d-none lg:d-table-cell small">${esc(l.address)}</td>
-        <td>${esc(l.zip)}</td>
+        <td class="d-none lg:d-table-cell small sp-hide">${esc(l.address)}</td>
+        <td class="sp-hide">${esc(l.zip)}</td>
         <td>${statusBadge(l.status)}</td>
-        <td class="d-none md:d-table-cell">${esc(l.assigned || "—")}</td>
-        <td class="d-none md:d-table-cell small fg-secondary">${ago(l.last_contact)}</td>
+        <td class="d-none md:d-table-cell sp-hide">${esc(l.assigned || "—")}</td>
+        <td class="d-none md:d-table-cell small fg-secondary sp-hide">${ago(l.last_contact)}</td>
       </tr>`).join("") || `<tr><td colspan="8" class="text-center fg-secondary py-7">No leads match these filters.</td></tr>`;
     $("pageLabel").textContent = list.length ? `Showing ${(page - 1) * PER_PAGE + 1}–${(page - 1) * PER_PAGE + shown.length}` : "";
     const nums = [...Array(pages).keys()].map(i => i + 1).filter(i => i === 1 || i === pages || Math.abs(i - page) <= 2);
     $("pager").innerHTML = nums.map((i, k) => (k && i - nums[k - 1] > 1 ? '<li class="page-item disabled"><span class="page-link">…</span></li>' : "") +
       `<li class="page-item ${i === page ? "active" : ""}"><a class="page-link" href="#" data-p="${i}">${i}</a></li>`).join("");
     $("all").checked = shown.length > 0 && shown.every(l => selected.has(l.id));
-    linkRows();
+    document.querySelectorAll("#rows tr[data-id]").forEach(tr => tr.onclick = () => openLead(+tr.dataset.id));
     document.querySelectorAll(".pick").forEach(cb => cb.onchange = () => {
       cb.checked ? selected.add(+cb.value) : selected.delete(+cb.value); bulk();
     });
@@ -213,12 +253,19 @@ ready.then(() => {
       const row = await must(sb.from("restaurants").insert({
         name: v("newName"), phone: v("newPhone"), email: v("newEmail"), address: v("newAddress"), zip: v("newZip"),
         city: "Las Vegas", found_on: "Added by hand", assigned_to: D.me.id,
-      }).select("id").single());
+      }).select(LEAD_COLS).single());
       await must(sb.from("activities").insert({ restaurant_id: row.id, type: "note", body: "Added by hand" }));
-      location.href = `lead.html?id=${row.id}`;
+      const lead = toLead(row);
+      D.allLeads.push(lead);
+      if (D.leads !== D.allLeads) D.leads.push(lead);
+      $("addSave").disabled = false; e.target.reset();
+      await dialog($("addDialog"), "hide");
+      $("q").value = lead.name; page = 1; render();
+      openLead(lead.id);
     } catch (err) { $("addSave").disabled = false; fail(err); }
   };
   render();
+  if (+params.get("open")) openLead(+params.get("open"));
 });
 </script>
 </body>
