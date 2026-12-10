@@ -15,6 +15,11 @@ Then open http://localhost:8766 and sign in.
 bulk assign, CSV download, add lead), restaurant page (status, owner, contact details, calls, notes,
 follow-ups, permission to text, do not contact, email/text templates you send from your own mailbox and log).
 
+**How new is a business:** `crm/import_licenses.py` matches restaurants to business licenses
+(City of Las Vegas open data + Clark County's monthly new-business lists) and adds newly licensed
+restaurants that aren't on the maps yet. City months are estimated from the license number (marked ~).
+Re-run it monthly; it keeps the county PDFs in `data/licenses/` because the county deletes old ones.
+
 **Not built yet:** sending email and texts from the CRM (Outreach page), importing new map sweeps (Import page).
 
 **How it's protected:** `assets/config.js` holds the Supabase publishable key, which is public by design.

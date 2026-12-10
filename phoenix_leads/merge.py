@@ -171,6 +171,7 @@ KNOWN_CHAINS = {
     "wing street", "sees candies", "earl of sandwich", "randys donuts", "bobbys burgers by bobby flay",
     "guy fieris flavortown kitchen", "great american bagel bakery", "nascar refuel tenders burgers",
     "mlb ballpark bites", "mgm resorts international", "thrifty ice cream",
+    "rosatis pizza", "swig", "huey magoos", "huey magoos chicken tenders",
 }
 
 # TomTom files wedding chapels, banquet halls and event planners under "restaurant".

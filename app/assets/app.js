@@ -99,7 +99,8 @@ function stopWith(title, html) {
 async function signOut() { await sb.auth.signOut(); location.replace("login.html"); }
 
 // All restaurants, fetched in parallel pages of 1,000 (the most Supabase returns per request).
-const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng";
+const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng," +
+  "license_no,license_source,license_status,licensed_on,licensed_on_estimated";
 async function loadLeads() {
   const total = await must(sb.from("restaurants").select("id", { count: "exact", head: true }));
   const pages = await Promise.all([...Array(Math.ceil(total / 1000)).keys()].map(i =>
@@ -110,7 +111,28 @@ function toLead(r) {
   return {
     ...r, assigned: userName(r.assigned_to), last_contact: r.last_contact_at, sms_consent: r.sms_consent_at,
     distance_m: r.lat == null ? Infinity : metersBetween(CENTER[0], CENTER[1], r.lat, r.lng),
+    license_age: licenseAge(r.licensed_on),
   };
+}
+
+// Business licenses (crm/import_licenses.py): a new license means a new business or new owners.
+// City of Las Vegas months are estimated from the license number; Clark County months are exact.
+function licenseAge(day) {   // whole months since licensed, or null
+  if (!day) return null;
+  const [y, m] = day.split("-").map(Number), now = new Date();
+  return (now.getFullYear() - y) * 12 + now.getMonth() + 1 - m;
+}
+function licenseMonth(r) {
+  if (!r.licensed_on) return "";
+  const [y, m] = r.licensed_on.split("-").map(Number);
+  return (r.licensed_on_estimated ? "~" : "") + new Date(y, m - 1, 15).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+}
+function isOpeningSoon(r) { return r.license_status === "Pending"; }
+function newBadge(r) {
+  if (isOpeningSoon(r)) return `<span class="badge badge-subtle theme-warning" title="License applied for ${licenseMonth(r)}: probably not open yet">Opening soon</span>`;
+  if (r.license_age !== null && r.license_age < 12)
+    return `<span class="badge badge-subtle theme-success" title="Licensed ${licenseMonth(r)} (${esc(r.license_source)}): new business or new owners">New · ${licenseMonth(r)}</span>`;
+  return "";
 }
 
 const ready = (async () => {

@@ -6,8 +6,8 @@
   <title>Leads · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css" rel="stylesheet">
-  <link href="assets/phoenix.css" rel="stylesheet">
+  <link href="assets/app.css?v=20261209" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261209" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads">
 <main class="container-fluid py-7 md:px-7">
@@ -21,12 +21,18 @@
 
   <div class="card mb-5"><div class="card-body py-3">
     <div class="row g-3 align-items-center">
-      <div class="md:col-4"><input id="q" class="form-control form-control-sm" type="search" placeholder="Search name, address, phone, cuisine…" aria-label="Search"></div>
-      <div class="col-6 md:col-2"><select id="fStatus" class="form-control form-control-sm" aria-label="Status"><option value="">All statuses</option></select></div>
-      <div class="col-6 md:col-2"><select id="fZip" class="form-control form-control-sm" aria-label="ZIP"><option value="">All ZIPs</option></select></div>
-      <div class="col-6 md:col-2"><select id="fOwner" class="form-control form-control-sm" aria-label="Owner"><option value="">Anyone</option><option value="-">Unassigned</option></select></div>
-      <div class="col-6 md:col-2"><select id="fSort" class="form-control form-control-sm" aria-label="Sort">
-        <option value="near">Closest to E Oakey</option><option value="name">Name A–Z</option><option value="recent">Last contacted</option>
+      <div class="md:col-12 lg:col-3"><input id="q" class="form-control form-control-sm" type="search" placeholder="Search name, address, phone, cuisine…" aria-label="Search"></div>
+      <div class="col-6 md:col"><select id="fStatus" class="form-control form-control-sm" aria-label="Status"><option value="">All statuses</option></select></div>
+      <div class="col-6 md:col"><select id="fAge" class="form-control form-control-sm" aria-label="How new">
+        <option value="">Any business age</option><option value="soon">Opening soon (license pending)</option>
+        <option value="3">Licensed in the last 3 months</option><option value="6">Licensed in the last 6 months</option>
+        <option value="12">Licensed in the last 12 months</option><option value="24">Licensed in the last 2 years</option>
+        <option value="unmapped">Newly licensed, not on the maps yet</option>
+      </select></div>
+      <div class="col-6 md:col"><select id="fZip" class="form-control form-control-sm" aria-label="ZIP"><option value="">All ZIPs</option></select></div>
+      <div class="col-6 md:col"><select id="fOwner" class="form-control form-control-sm" aria-label="Owner"><option value="">Anyone</option><option value="-">Unassigned</option></select></div>
+      <div class="col-12 md:col"><select id="fSort" class="form-control form-control-sm" aria-label="Sort">
+        <option value="near">Closest to E Oakey</option><option value="new">Newest license first</option><option value="name">Name A–Z</option><option value="recent">Last contacted</option>
       </select></div>
     </div>
   </div></div>
@@ -80,8 +86,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/config.js?v=20261209"></script>
+<script src="assets/app.js?v=20261209"></script>
 <script>
 ready.then(() => {
   const PER_PAGE = 25;
@@ -96,7 +102,7 @@ ready.then(() => {
 
   // Filters live in the address (?status=Won&q=taco) so a filtered list can be bookmarked or reloaded.
   const params = new URLSearchParams(location.search);
-  ["q", "status:fStatus", "zip:fZip", "owner:fOwner", "sort:fSort"].forEach(k => {
+  ["q", "status:fStatus", "age:fAge", "zip:fZip", "owner:fOwner", "sort:fSort"].forEach(k => {
     const [key, id] = k.split(":"), v = params.get(key);
     if (v) $(id || key).value = v;
   });
@@ -105,6 +111,7 @@ ready.then(() => {
     const p = new URLSearchParams();
     if ($("q").value.trim()) p.set("q", $("q").value.trim());
     if ($("fStatus").value) p.set("status", $("fStatus").value);
+    if ($("fAge").value) p.set("age", $("fAge").value);
     if ($("fZip").value) p.set("zip", $("fZip").value);
     if ($("fOwner").value) p.set("owner", $("fOwner").value);
     if ($("fSort").value !== "near") p.set("sort", $("fSort").value);
@@ -113,14 +120,18 @@ ready.then(() => {
   }
 
   function filtered() {
-    const q = $("q").value.trim().toLowerCase(), owner = $("fOwner").value;
+    const q = $("q").value.trim().toLowerCase(), owner = $("fOwner").value, age = $("fAge").value;
+    const ageOk = l => !age ? true : age === "soon" ? isOpeningSoon(l) :
+      age === "unmapped" ? /license list|business list/.test(l.found_on || "") :
+      l.license_age !== null && l.license_age < +age && !isOpeningSoon(l);
     const list = D.leads.filter(l =>
       (!q || [l.name, l.address, l.phone, l.cuisine].join(" ").toLowerCase().includes(q)) &&
-      (!$("fStatus").value || l.status === $("fStatus").value) &&
+      (!$("fStatus").value || l.status === $("fStatus").value) && ageOk(l) &&
       (!$("fZip").value || l.zip === $("fZip").value) &&
       (!owner || (owner === "-" ? !l.assigned_to : l.assigned_to === +owner)));
     const sort = $("fSort").value;
     if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "new") list.sort((a, b) => (b.licensed_on || "").localeCompare(a.licensed_on || "") || a.distance_m - b.distance_m);
     else if (sort === "recent") list.sort((a, b) => (b.last_contact || "").localeCompare(a.last_contact || ""));
     else list.sort((a, b) => a.distance_m - b.distance_m);
     return list;
@@ -135,7 +146,7 @@ ready.then(() => {
     $("rows").innerHTML = shown.map(l => `
       <tr data-href="lead.html?id=${l.id}">
         <td onclick="event.stopPropagation()"><input type="checkbox" class="check pick" value="${l.id}" ${selected.has(l.id) ? "checked" : ""} aria-label="Select ${esc(l.name)}"></td>
-        <td><div class="fw-semibold">${esc(l.name)} ${l.do_not_contact ? '<i class="bi bi-slash-circle fg-danger" title="Do not contact"></i>' : ""}</div>
+        <td><div class="fw-semibold">${esc(l.name)} ${newBadge(l)} ${l.do_not_contact ? '<i class="bi bi-slash-circle fg-danger" title="Do not contact"></i>' : ""}</div>
             <div class="small fg-secondary">${esc(l.cuisine || "")}</div></td>
         <td class="text-nowrap">${esc(l.phone) || '<span class="fg-secondary">—</span>'}</td>
         <td class="d-none lg:d-table-cell small">${esc(l.address)}</td>
@@ -159,7 +170,7 @@ ready.then(() => {
     $("bulk").classList.toggle("d-none", !selected.size);
     $("bulkCount").textContent = `${selected.size} selected`;
   }
-  ["q", "fStatus", "fZip", "fOwner", "fSort"].forEach(id => $(id).addEventListener("input", () => { page = 1; render(); }));
+  ["q", "fStatus", "fAge", "fZip", "fOwner", "fSort"].forEach(id => $(id).addEventListener("input", () => { page = 1; render(); }));
   $("pager").onclick = e => { if (e.target.dataset.p) { e.preventDefault(); page = +e.target.dataset.p; render(); } };
   $("all").onchange = e => {
     document.querySelectorAll(".pick").forEach(cb => { cb.checked = e.target.checked; e.target.checked ? selected.add(+cb.value) : selected.delete(+cb.value); });
