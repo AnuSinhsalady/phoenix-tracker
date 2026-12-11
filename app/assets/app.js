@@ -86,7 +86,10 @@ function toast(text, kind = "") {
   el.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body">${esc(text)}</div>
     <button type="button" class="btn-close me-3 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>`;
   box.appendChild(el);
-  import(BS_URL).then(({ Toast }) => new Toast(el, { delay: kind === "danger" ? 8000 : 3500 }).show());
+  // If the Bootstrap file can't load (CDN down), still show the message instead of losing it silently.
+  import(BS_URL).then(({ Toast }) => new Toast(el, { delay: kind === "danger" ? 8000 : 3500 }).show())
+    .catch(() => { el.classList.add("show"); setTimeout(() => el.remove(), 8000); });
+  el.addEventListener("hidden.bs.toast", () => el.remove());
 }
 function fail(err) {
   console.error(err);
@@ -100,7 +103,8 @@ function stopWith(title, html) {
     <h1 class="fs-xl mb-0">${esc(title)}</h1><div>${html}</div>
     <div><button class="btn-outline theme-secondary btn-sm" onclick="signOut()"><i class="bi bi-box-arrow-right"></i> Sign out</button></div></div></div>`;
 }
-async function signOut() { await sb.auth.signOut(); location.replace("login.html"); }
+// window.top: inside the Leads split panel, the sign-in page must replace the whole window, not load inside the panel.
+async function signOut() { await sb.auth.signOut(); window.top.location.replace("login.html"); }
 
 // All restaurants, fetched in parallel pages of 1,000 (the most Supabase returns per request).
 const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng," +

@@ -6,8 +6,8 @@
   <title>Leads · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261210" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261210" rel="stylesheet">
+  <link href="assets/app.css?v=20261211" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261211" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads">
 <main class="container-fluid py-7 md:px-7">
@@ -91,8 +91,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261210"></script>
-<script src="assets/app.js?v=20261210"></script>
+<script src="assets/config.js?v=20261211"></script>
+<script src="assets/app.js?v=20261211"></script>
 <script>
 ready.then(() => {
   const PER_PAGE = 25;
@@ -113,12 +113,22 @@ ready.then(() => {
   });
   page = Math.max(1, +params.get("page") || 1);
 
+  // "My Leads" only shows restaurants assigned to you. Say so, instead of blaming the filters.
+  function emptyMessage() {
+    if (SCOPE === "mine" && !D.leads.length) {
+      return `<strong class="d-block fg-body mb-2">Nothing is assigned to you yet.</strong>
+        "My Leads" only shows restaurants with you as the owner. Tap <b>All Leads</b> at the top to see everything.`;
+    }
+    return "No leads match these filters.";
+  }
+
   // Split view: the restaurant page opens in a panel beside the list (60/40), like the POS item editor.
   // Phones (narrower than 768px) open the full page instead.
   let openId = null;
   const wide = matchMedia("(min-width: 768px)");
-  function openLead(id) {
-    if (!wide.matches) { location.href = `lead.html?id=${id}`; return; }
+  function openLead(id, replace) {
+    // replace: a shared ?open= link on a phone must not leave a history entry that bounces Back straight forward again
+    if (!wide.matches) { replace ? location.replace(`lead.html?id=${id}`) : location.href = `lead.html?id=${id}`; return; }
     if (id !== openId) $("detailFrame").src = `lead.html?id=${id}&embed=1`;
     openId = id;
     $("split").classList.add("open");
@@ -127,11 +137,13 @@ ready.then(() => {
   }
   function closeLead() {
     if (!openId) return;
+    const row = document.querySelector("#rows tr.px-active");
     openId = null;
     $("split").classList.remove("open");
     $("detailFrame").src = "about:blank";
     document.querySelectorAll("#rows tr.px-active").forEach(tr => tr.classList.remove("px-active"));
     saveFilters();
+    row?.focus({ preventScroll: true });   // keyboard users land back on the row they opened, not on the page top
   }
   // The panel reports saves (status, owner, a logged call...) so the list row updates without reloading.
   window.addEventListener("message", e => {
@@ -184,7 +196,7 @@ ready.then(() => {
     const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
     $("countLabel").textContent = `${list.length.toLocaleString("en-US")} of ${D.leads.length.toLocaleString("en-US")}`;
     $("rows").innerHTML = shown.map(l => `
-      <tr data-id="${l.id}" class="${l.id === openId ? "px-active" : ""}">
+      <tr data-id="${l.id}" tabindex="0" class="${l.id === openId ? "px-active" : ""}">
         <td onclick="event.stopPropagation()"><input type="checkbox" class="check pick" value="${l.id}" ${selected.has(l.id) ? "checked" : ""} aria-label="Select ${esc(l.name)}"></td>
         <td><div class="fw-semibold">${esc(l.name)} ${newBadge(l)} ${l.do_not_contact ? '<i class="bi bi-slash-circle fg-danger" title="Do not contact"></i>' : ""}</div>
             <div class="small fg-secondary">${esc(l.cuisine || "")}</div></td>
@@ -194,13 +206,16 @@ ready.then(() => {
         <td>${statusBadge(l.status)}</td>
         <td class="d-none md:d-table-cell sp-hide">${esc(l.assigned || "—")}</td>
         <td class="d-none md:d-table-cell small fg-secondary sp-hide">${ago(l.last_contact)}</td>
-      </tr>`).join("") || `<tr><td colspan="8" class="text-center fg-secondary py-7">No leads match these filters.</td></tr>`;
+      </tr>`).join("") || `<tr><td colspan="8" class="text-center fg-secondary py-7">${emptyMessage()}</td></tr>`;
     $("pageLabel").textContent = list.length ? `Showing ${(page - 1) * PER_PAGE + 1}–${(page - 1) * PER_PAGE + shown.length}` : "";
     const nums = [...Array(pages).keys()].map(i => i + 1).filter(i => i === 1 || i === pages || Math.abs(i - page) <= 2);
     $("pager").innerHTML = nums.map((i, k) => (k && i - nums[k - 1] > 1 ? '<li class="page-item disabled"><span class="page-link">…</span></li>' : "") +
       `<li class="page-item ${i === page ? "active" : ""}"><a class="page-link" href="#" data-p="${i}">${i}</a></li>`).join("");
     $("all").checked = shown.length > 0 && shown.every(l => selected.has(l.id));
-    document.querySelectorAll("#rows tr[data-id]").forEach(tr => tr.onclick = () => openLead(+tr.dataset.id));
+    document.querySelectorAll("#rows tr[data-id]").forEach(tr => {
+      tr.onclick = () => openLead(+tr.dataset.id);
+      tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openLead(+tr.dataset.id); } };
+    });
     document.querySelectorAll(".pick").forEach(cb => cb.onchange = () => {
       cb.checked ? selected.add(+cb.value) : selected.delete(+cb.value); bulk();
     });
@@ -227,6 +242,8 @@ ready.then(() => {
       await must(sb.from("restaurants").update({ assigned_to: uid }).in("id", ids));
       D.allLeads.filter(l => selected.has(l.id)).forEach(l => { l.assigned_to = uid; l.assigned = userName(uid); });
       toast(`Assigned ${ids.length} lead${ids.length === 1 ? "" : "s"} to ${uid ? userName(uid) : "nobody"}`);
+      // The open restaurant panel still shows the old owner: reload it.
+      if (openId && selected.has(openId)) $("detailFrame").contentWindow.location.reload();
       selected.clear(); bulk(); render();
     } catch (err) { fail(err); }
   };
@@ -235,14 +252,19 @@ ready.then(() => {
   $("exportBtn").onclick = () => {
     const cols = [["Name", "name"], ["Phone", "phone"], ["Email", "email"], ["Cuisine", "cuisine"], ["Address", "address"],
       ["City", "city"], ["ZIP", "zip"], ["Website", "website"], ["Status", "status"], ["Owner", "assigned"], ["Last contact", "last_contact"]];
-    const cell = v => /[",\n]/.test(v = String(v ?? "")) ? `"${v.replace(/"/g, '""')}"` : v;
+    // A cell starting with = + - @ would run as a formula in Excel (names come from the web): prefix those with '.
+    const cell = v => {
+      v = String(v ?? "");
+      if (/^([=@\t\r]|[+-]\D)/.test(v)) v = "'" + v;
+      return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    };
     const rows = D.allLeads.filter(l => selected.has(l.id));
     const csv = [cols.map(c => c[0]).join(","), ...rows.map(l => cols.map(c => cell(l[c[1]])).join(","))].join("\r\n");
     const a = Object.assign(document.createElement("a"), {
-      href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })),
+      href: URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" })),
       download: `phoenix-leads-${new Date().toLocaleDateString("en-CA")}.csv`,
     });
-    a.click(); URL.revokeObjectURL(a.href);
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
 
   $("addForm").onsubmit = async e => {
@@ -254,18 +276,21 @@ ready.then(() => {
         name: v("newName"), phone: v("newPhone"), email: v("newEmail"), address: v("newAddress"), zip: v("newZip"),
         city: "Las Vegas", found_on: "Added by hand", assigned_to: D.me.id,
       }).select(LEAD_COLS).single());
-      await must(sb.from("activities").insert({ restaurant_id: row.id, type: "note", body: "Added by hand" }));
+      // The lead is saved now: show it even if the history line below fails, or "Save" again would make a duplicate.
       const lead = toLead(row);
       D.allLeads.push(lead);
       if (D.leads !== D.allLeads) D.leads.push(lead);
       $("addSave").disabled = false; e.target.reset();
       await dialog($("addDialog"), "hide");
+      ["fStatus", "fAge", "fZip", "fOwner"].forEach(id => $(id).value = "");   // so a filter can't hide the new lead
       $("q").value = lead.name; page = 1; render();
       openLead(lead.id);
+      try { await must(sb.from("activities").insert({ restaurant_id: row.id, type: "note", body: "Added by hand" })); }
+      catch (err) { fail(err); }
     } catch (err) { $("addSave").disabled = false; fail(err); }
   };
   render();
-  if (+params.get("open")) openLead(+params.get("open"));
+  if (+params.get("open")) openLead(+params.get("open"), true);
 });
 </script>
 </body>
