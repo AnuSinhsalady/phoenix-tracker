@@ -6,8 +6,8 @@
   <title>Restaurant · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261211" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261211" rel="stylesheet">
+  <link href="assets/app.css?v=20261212" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261212" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads" data-scope="off" data-leads="off">
 <main class="container-fluid py-7 md:px-7">
@@ -85,14 +85,14 @@
             <button class="btn-solid theme-primary btn-sm" id="saveNote">Save note</button>
           </div>
           <div class="tab-pane" id="tEmail">
-            <div class="alert theme-secondary small mb-3"><i class="bi bi-info-circle"></i> The CRM can't send email itself yet. Open it in your email app (or copy it), send it, then press "Log as sent".</div>
-            <select class="form-control form-control-sm mb-3" id="tpl" aria-label="Template">
-              <option value="intro">Template: Intro + free trial</option><option value="follow">Template: Follow-up</option><option value="demo">Template: Book a demo</option>
-            </select>
+            <div class="alert theme-secondary small mb-3"><i class="bi bi-info-circle"></i> Opens a ready-to-send draft in your Gmail. Send it there, then press "Log as sent". To email many restaurants in a row, use the <a href="outreach.html" target="_top">Outreach</a> page.</div>
+            <div class="alert theme-warning small mb-3 d-none" id="addrWarn"><i class="bi bi-exclamation-triangle"></i> Add your business mailing address on the <a href="outreach.html" target="_top">Outreach</a> page first: every sales email needs one.</div>
+            <select class="form-control form-control-sm mb-3" id="tpl" aria-label="Template"></select>
             <input class="form-control form-control-sm mb-3" id="subject" aria-label="Subject">
             <textarea class="form-control form-control-sm mb-3" rows="6" id="body" aria-label="Email text"></textarea>
             <div class="d-flex gap-3 flex-wrap">
-              <a class="btn-solid theme-primary btn-sm" id="mailto" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open in email app</a>
+              <a class="btn-solid theme-primary btn-sm" id="gmail" target="_blank" rel="noopener"><i class="bi bi-envelope-arrow-up"></i> Open in Gmail</a>
+              <a class="btn-outline theme-secondary btn-sm" id="mailto" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Other email app</a>
               <button class="btn-outline theme-secondary btn-sm" id="copyEmail"><i class="bi bi-clipboard"></i> Copy</button>
               <button class="btn-outline theme-success btn-sm ms-auto" id="logEmail"><i class="bi bi-check-lg"></i> Log as sent</button>
             </div>
@@ -134,8 +134,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261211"></script>
-<script src="assets/app.js?v=20261211"></script>
+<script src="assets/config.js?v=20261212"></script>
+<script src="assets/app.js?v=20261212"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -299,19 +299,22 @@ ready.then(async () => {
   };
   $("saveNote").onclick = () => log("note", $("noteText").value, () => $("noteText").value = "", "Note saved");
 
-  // Email and text templates, signed by whoever is logged in.
+  // Email templates are shared with the Outreach page (assets/app.js) and signed by whoever is logged in.
   const me = D.me.name;
-  const TEMPLATES = {
-    intro: [`A faster iPad POS for ${L.name}`, `Hi ${L.name} team,\n\nI'm ${me} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering, and fast checkout. Want to try it free for 30 days?\n\n${me}\nPhoenix POS · getphoenixpos.com`],
-    follow: [`Following up: Phoenix POS for ${L.name}`, `Hi again! Just checking whether you had a chance to look at Phoenix POS. Happy to answer any questions.\n\n${me}\nPhoenix POS · getphoenixpos.com`],
-    demo: [`15-minute demo for ${L.name}?`, `Would a quick 15-minute demo this week work? I can come by or do it over video.\n\n${me}\nPhoenix POS · getphoenixpos.com`],
-  };
+  $("tpl").innerHTML = Object.entries(EMAIL_TEMPLATES).map(([k, t]) => `<option value="${k}">Template: ${esc(t.label)}</option>`).join("");
+  $("tpl").value = isOpeningSoon(L) || (licenseAge(L.licensed_on) ?? 99) < 12 ? "new" : "intro";
   function setMailto() {
+    // No sending without the legally required mailing address, and never to "do not contact".
+    const blocked = !!L.do_not_contact || !mailAddress();
     const q = new URLSearchParams({ subject: $("subject").value, body: $("body").value }).toString().replace(/\+/g, "%20");
     $("mailto").href = `mailto:${encodeURIComponent(L.email || "")}?${q}`;
-    $("mailto").classList.toggle("disabled", !!L.do_not_contact);
-    $("mailto").tabIndex = L.do_not_contact ? -1 : 0;   // .disabled only blocks the mouse; keep the keyboard out too
-    $("mailto").toggleAttribute("aria-disabled", !!L.do_not_contact);
+    $("gmail").href = gmailLink(L.email, $("subject").value, $("body").value);
+    for (const a of [$("gmail"), $("mailto")]) {
+      a.classList.toggle("disabled", blocked);
+      a.tabIndex = blocked ? -1 : 0;   // .disabled only blocks the mouse; keep the keyboard out too
+      a.toggleAttribute("aria-disabled", blocked);
+    }
+    $("addrWarn").classList.toggle("d-none", !!mailAddress() || !!L.do_not_contact);
   }
   function setSmsto() {
     $("smsto").href = `sms:${(L.phone || "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent($("smsBody").value)}`;
@@ -319,7 +322,12 @@ ready.then(async () => {
     $("smsto").tabIndex = blocked ? -1 : 0;
     $("smsto").toggleAttribute("aria-disabled", blocked);
   }
-  function setTemplate() { [$("subject").value, $("body").value] = TEMPLATES[$("tpl").value]; setMailto(); }
+  function setTemplate() {
+    const t = emailTemplate($("tpl").value);
+    $("subject").value = fillEmail(t.subject, L);
+    $("body").value = fillEmail(t.body, L) + mailFooter();
+    setMailto();
+  }
   $("tpl").onchange = setTemplate; setTemplate();
   $("subject").oninput = $("body").oninput = setMailto;
   $("smsBody").value = `Hi ${L.name}, it's ${me} from Phoenix POS. Want the free trial link? Reply STOP to opt out.`;

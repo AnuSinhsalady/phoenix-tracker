@@ -143,6 +143,40 @@ function newBadge(r) {
   return "";
 }
 
+// Email: sent by hand from each person's own Gmail (the Outreach page and each restaurant's page).
+// Templates use {restaurant}, {street} and {my name}; edits are saved in this browser.
+const EMAIL_TEMPLATES = {
+  new: { label: "New restaurant: congrats + intro", subject: "Congrats on opening {restaurant}",
+    body: "Hi {restaurant} team,\n\nCongrats on the new spot at {street}! I'm {my name} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering and fast checkout.\n\nIf you're still setting up how you take orders and payments, I'd be glad to show you in 15 minutes, or you can try it free for 30 days.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  intro: { label: "Intro + free trial", subject: "A faster iPad POS for {restaurant}",
+    body: "Hi {restaurant} team,\n\nI'm {my name} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering, and fast checkout. Want to try it free for 30 days?\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  follow: { label: "Follow-up", subject: "Following up: Phoenix POS for {restaurant}",
+    body: "Hi again! Just checking whether you had a chance to look at Phoenix POS. Happy to answer any questions.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  demo: { label: "Book a demo", subject: "15-minute demo for {restaurant}?",
+    body: "Would a quick 15-minute demo this week work? I can come by or do it over video.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+};
+function emailTemplate(key) {
+  try { const saved = JSON.parse(localStorage.getItem("px-tpl-" + key) || "null"); if (saved?.subject !== undefined) return saved; } catch {}
+  return { subject: EMAIL_TEMPLATES[key].subject, body: EMAIL_TEMPLATES[key].body };
+}
+function fillEmail(text, r) {
+  const street = (r.address || "").split(",")[0].trim();
+  return text
+    .replace(/ (at|on) \{street\}/g, street ? ` $1 ${street}` : "")      // "at {street}" disappears when there's no address
+    .replaceAll("{street}", street).replaceAll("{restaurant}", r.name || "").replaceAll("{my name}", D.me?.name || "");
+}
+// The law on sales emails (CAN-SPAM) needs a real postal address and a way to say no in every email.
+function mailAddress() { return (localStorage.getItem("px-mail-address") || "").trim(); }
+function mailFooter() {
+  const a = mailAddress();
+  return a ? `\n\n--\n${a}\nNot interested? Reply "stop" and I won't email you again.` : "";
+}
+// Opens a ready-to-send draft in the signed-in person's own Gmail account (from the CRM's user list).
+function gmailLink(to, subject, body) {
+  const q = new URLSearchParams({ authuser: D.me?.email || "", view: "cm", fs: "1", to: to || "", su: subject, body });
+  return "https://mail.google.com/mail/?" + q.toString().replace(/\+/g, "%20");
+}
+
 const ready = (async () => {
   if (CRM_CONFIG.key.startsWith("PASTE_")) {
     stopWith("Almost there", "The Supabase publishable key isn't set yet. Put it in <code>app/assets/config.js</code>.");

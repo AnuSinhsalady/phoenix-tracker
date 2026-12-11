@@ -6,28 +6,159 @@
   <title>Outreach · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261211" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261211" rel="stylesheet">
+  <link href="assets/app.css?v=20261212" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261212" rel="stylesheet">
+  <style>
+    .px-preview { white-space: pre-wrap; font-size: .9rem; background: var(--bs-bg-1, transparent); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem; max-height: 22rem; overflow: auto; }
+  </style>
 </head>
-<body class="bg-2 px-loading" data-page="outreach" data-leads="off">
+<body class="bg-2 px-loading" data-page="outreach">
 <main class="container-fluid py-7 md:px-7">
-  <div class="px-pagehead"><div><h1>Outreach</h1><p>Every email and text that went out, and what happened to it.</p></div></div>
-  <div class="card" style="max-width:44rem">
-    <div class="card-header"><i class="bi bi-send"></i>Sending from the CRM isn't built yet</div>
-    <div class="card-body"><p>This page will list every email and text the CRM sends, with deliveries, opens, clicks, replies and unsubscribes tracked automatically.</p>
-   <p class="mb-0">Until then, send from your own email and phone using the templates on each restaurant's page, then press <strong>Log as sent</strong>.
-   It counts as contact and shows in the restaurant's history.</p><div class="small fg-secondary mt-3">Messages tracked so far: <strong id="n">…</strong></div></div>
+  <div class="px-pagehead"><div><h1>Outreach</h1>
+    <p>Email restaurants one at a time from your own Gmail. Each one opens as a ready-to-send draft; press <strong>I sent it</strong> and it's logged on the restaurant's history.</p></div></div>
+
+  <div class="row g-5">
+    <div class="md:col-5">
+      <div class="card mb-5">
+        <div class="card-header"><i class="bi bi-people"></i>Who to email</div>
+        <div class="card-body">
+          <select class="form-control mb-3" id="group" aria-label="Which restaurants">
+            <option value="new">New restaurants (licensed in the last 12 months, or opening soon)</option>
+            <option value="soon">Opening soon only (license pending)</option>
+            <option value="all">Everyone with an email address</option>
+          </select>
+          <div class="form-field mb-3"><input type="checkbox" id="fresh" class="check" checked><label for="fresh">Only restaurants nobody has contacted yet</label></div>
+          <div class="small fg-secondary">Restaurants marked "do not contact" are always left out. <strong id="groupCount" class="fg-body"></strong></div>
+        </div>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header"><i class="bi bi-envelope-paper"></i>Your email<button class="btn-text theme-secondary btn-sm ms-auto" id="resetTpl" type="button">Reset to original</button></div>
+        <div class="card-body">
+          <select class="form-control mb-3" id="tpl" aria-label="Template"></select>
+          <input class="form-control mb-3" id="subject" aria-label="Subject">
+          <textarea class="form-control mb-2" rows="9" id="body" aria-label="Email text"></textarea>
+          <div class="small fg-secondary">Blanks filled in for each restaurant: <code>{restaurant}</code> <code>{street}</code> <code>{my name}</code>. Your edits are saved in this browser.</div>
+        </div>
+      </div>
+
+      <div class="card mb-5">
+        <div class="card-header"><i class="bi bi-mailbox"></i>Required in every sales email</div>
+        <div class="card-body">
+          <label class="form-label" for="addr">Your business mailing address (a PO box is fine)</label>
+          <textarea class="form-control mb-2" rows="2" id="addr" placeholder="Phoenix POS, street or PO box, Las Vegas, NV 89xxx"></textarea>
+          <div class="small fg-secondary">US law (CAN-SPAM) requires a real postal address and a way to say no. It's added to the end of each email with the line
+            <em>Not interested? Reply "stop" and I won't email you again.</em> When someone replies "stop", open their page and switch on <strong>Do not contact</strong>.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="md:col-7">
+      <div class="card">
+        <div class="card-header"><i class="bi bi-send"></i><span id="pos">Next restaurant</span>
+          <span class="ms-auto small" id="today"></span></div>
+        <div class="card-body" id="queue"><div class="fg-secondary">Loading…</div></div>
+      </div>
+      <div class="small fg-secondary mt-3" id="sender"></div>
+    </div>
   </div>
 </main>
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261211"></script>
-<script src="assets/app.js?v=20261211"></script>
+<script src="assets/config.js?v=20261212"></script>
+<script src="assets/app.js?v=20261212"></script>
 <script>
 ready.then(async () => {
-  try { document.getElementById("n").textContent = (await must(sb.from("messages").select("id", { count: "exact", head: true }))).toLocaleString("en-US"); }
-  catch (err) { fail(err); }
+  const $ = id => document.getElementById(id);
+  const DAILY = 30;            // a new sender emailing strangers: stay around 30 a day so Gmail doesn't flag it
+  const params = new URLSearchParams(location.search);
+  const skipped = new Set();   // skipped this visit only
+  let sentToday = 0, opened = false, busy = false;
+
+  $("sender").innerHTML = `Gmail opens in <strong>${esc(D.me.email)}</strong>. If you're signed in to Gmail as someone else, the draft opens there instead, so check the "From" line before sending.`;
+
+  // Template picker and editor
+  $("tpl").innerHTML = Object.entries(EMAIL_TEMPLATES).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("");
+  $("tpl").value = EMAIL_TEMPLATES[params.get("tpl")] ? params.get("tpl") : "new";
+  function loadTpl() { const t = emailTemplate($("tpl").value); $("subject").value = t.subject; $("body").value = t.body; render(); }
+  function saveTpl() { localStorage.setItem("px-tpl-" + $("tpl").value, JSON.stringify({ subject: $("subject").value, body: $("body").value })); render(); }
+  $("tpl").onchange = loadTpl;
+  $("subject").oninput = $("body").oninput = saveTpl;
+  $("resetTpl").onclick = () => { localStorage.removeItem("px-tpl-" + $("tpl").value); loadTpl(); toast("Template reset"); };
+  $("addr").value = mailAddress();
+  $("addr").oninput = () => { localStorage.setItem("px-mail-address", $("addr").value); render(); };
+  $("group").value = ["new", "soon", "all"].includes(params.get("group")) ? params.get("group") : "new";
+  $("group").onchange = $("fresh").onchange = () => { opened = false; render(); };
+
+  // Who's in the queue: has an email, not "do not contact", newest license first.
+  function inGroup(l) {
+    if (!l.email || l.do_not_contact) return false;
+    if ($("fresh").checked && (l.status !== "New" || l.last_contact)) return false;
+    const g = $("group").value;
+    if (g === "soon") return isOpeningSoon(l);
+    if (g === "new") return isOpeningSoon(l) || (licenseAge(l.licensed_on) ?? 99) < 12;
+    return true;
+  }
+  function queue() {
+    return D.leads.filter(inGroup).sort((a, b) => (b.licensed_on || "").localeCompare(a.licensed_on || "") || a.name.localeCompare(b.name));
+  }
+
+  function render() {
+    const all = queue(), left = all.filter(l => !skipped.has(l.id)), l = left[0];
+    $("groupCount").textContent = `${all.length.toLocaleString("en-US")} in this group.`;
+    $("today").innerHTML = `Sent today: <strong>${sentToday}</strong>` +
+      (sentToday >= DAILY ? ` <span class="badge badge-subtle theme-warning" title="Sending many cold emails from a personal Gmail can get it marked as spam">${DAILY}+ today: consider stopping</span>` : ` of about ${DAILY}`);
+    if (!l) {
+      $("pos").textContent = "Nobody left";
+      $("queue").innerHTML = `<p class="mb-2">No restaurants left to email in this group.</p>
+        <p class="small fg-secondary mb-0">${SCOPE === "mine" ? 'You\'re on <strong>My Leads</strong>, which only shows restaurants assigned to you: tap <strong>All Leads</strong> at the top. ' : ""}Try another group above, or untick "nobody has contacted yet".</p>`;
+      return;
+    }
+    const subject = fillEmail($("subject").value, l);
+    const body = fillEmail($("body").value, l) + mailFooter();
+    const needAddr = !mailAddress();
+    $("pos").textContent = `${all.length - left.length + 1} of ${all.length}`;
+    $("queue").innerHTML = `
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <a class="fw-semibold fs-lg text-decoration-none fg-body" href="lead.html?id=${l.id}" target="_blank" rel="noopener">${esc(l.name)}</a>
+        ${newBadge({ ...l, license_age: licenseAge(l.licensed_on) })}</div>
+      <div class="small fg-secondary mb-4">${esc(l.email)}${l.address ? " · " + esc(l.address) : ""}${l.cuisine ? " · " + esc(l.cuisine) : ""}</div>
+      <div class="small fg-secondary mb-1">Subject</div>
+      <div class="fw-semibold mb-3">${esc(subject)}</div>
+      <div class="px-preview mb-4">${esc(body)}</div>
+      ${needAddr ? '<div class="alert theme-warning small mb-4"><i class="bi bi-exclamation-triangle"></i> Add your mailing address (on the left) first: every sales email needs one.</div>' : ""}
+      <div class="d-flex flex-wrap gap-3">
+        <a class="btn-solid theme-primary ${needAddr ? "disabled" : ""}" id="gmail" target="_blank" rel="noopener" ${needAddr ? 'aria-disabled="true" tabindex="-1"' : `href="${esc(gmailLink(l.email, subject, body))}"`}>
+          <i class="bi bi-envelope-arrow-up"></i> Open in Gmail</a>
+        <button class="btn-outline theme-success" id="sent" ${opened ? "" : "disabled"} title="Press after you've sent it in Gmail"><i class="bi bi-check-lg"></i> I sent it</button>
+        <button class="btn-outline theme-secondary ms-auto" id="skip"><i class="bi bi-skip-forward"></i> Skip</button>
+      </div>
+      <div class="small fg-secondary mt-3">Gmail opens in a new tab. Send it there, come back, and press <strong>I sent it</strong>.</div>`;
+    if (!needAddr) $("gmail").onclick = () => { opened = true; $("sent").disabled = false; };
+    $("skip").onclick = () => { skipped.add(l.id); opened = false; render(); };
+    $("sent").onclick = async () => {
+      if (busy) return;
+      busy = true; $("sent").disabled = true;
+      try {
+        await must(sb.from("activities").insert({ restaurant_id: l.id, type: "email", body: `Emailed ${l.email} (from Gmail): ${subject}` }));
+        // The database marks it contacted (New → Contacted) and sets "last contacted"; mirror that here.
+        l.last_contact = new Date().toISOString();
+        if (l.status === "New") l.status = "Contacted";
+        sentToday++; opened = false; skipped.add(l.id);
+        toast(`Logged: emailed ${l.name}`);
+        render();
+      } catch (err) { $("sent").disabled = false; fail(err); }
+      finally { busy = false; }
+    };
+  }
+
+  try {
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    sentToday = await must(sb.from("activities").select("id", { count: "exact", head: true })
+      .eq("type", "email").eq("user_id", D.me.id).gte("created_at", start.toISOString()));
+  } catch (err) { fail(err); }
+  loadTpl();
 });
 </script>
 </body>
