@@ -65,6 +65,9 @@ PERSONAL_DOMAINS = {
 }
 # Addresses nobody reads.
 JUNK_LOCAL = re.compile(r"^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounce[sd]?)$", re.I)
+# Generic 'info' inboxes (info@, info.lasvegas@, information@...). The sales team found these are never answered,
+# so they are not worth collecting; a page's other address (owner@, hello@, a gmail) is used instead, or none.
+INFO_LOCAL = re.compile(r"^info", re.I)
 # Matches things like 'logo@2x.png' (an image name) and 'app@2.css': the 'TLD' is really a file extension.
 FILE_EXT = re.compile(r"\.(png|jpe?g|gif|svg|webp|bmp|ico|avif|tiff?|css|js|mjs|woff2?|ttf|eot|otf|pdf|mp[34]|webm|"
                       r"map|json|xml|php|aspx?|html?)$", re.I)
@@ -158,7 +161,7 @@ def extract_email(html: str, page_domain: "str | set[str]") -> str | None:
             continue
         seen.add(addr)
         local, domain = addr.rsplit("@", 1)
-        if (FILE_EXT.search(addr) or _is_or_under(domain, JUNK_DOMAINS) or JUNK_LOCAL.match(local)
+        if (FILE_EXT.search(addr) or _is_or_under(domain, JUNK_DOMAINS) or JUNK_LOCAL.match(local) or INFO_LOCAL.match(local)
                 or len(local) > 64 or re.fullmatch(r"[0-9a-f]{16,}", local)):   # long hex = a tracker's id
             continue
         rank = 0 if _is_own_domain(domain, own) else 1 if domain in PERSONAL_DOMAINS else 2

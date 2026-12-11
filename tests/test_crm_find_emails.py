@@ -5,8 +5,8 @@ import find_emails as fe
 
 
 def test_percent_encoded_mailto_and_text_are_cleaned():
-    html = '<a href="mailto:%20Info@Foo.com?subject=Hello">mail us</a> or %20bob@foo.com'
-    assert fe.extract_email(html, "foo.com") == "info@foo.com"
+    html = '<a href="mailto:%20Hello@Foo.com?subject=Hello">mail us</a> or %20bob@foo.com'
+    assert fe.extract_email(html, "foo.com") == "hello@foo.com"
     assert fe.extract_email("<p>%20bob@foo.com</p>", "foo.com") == "bob@foo.com"   # not '20bob@foo.com'
 
 
@@ -22,15 +22,15 @@ def test_image_names_trackers_noreply_and_platforms_are_ignored():
 
 
 def test_own_domain_beats_gmail_beats_a_web_designers_address():
-    html = "<p>designer@webagency.com jane@gmail.com info@foo.com</p>"
-    assert fe.extract_email(html, "foo.com") == "info@foo.com"
+    html = "<p>designer@webagency.com jane@gmail.com hello@foo.com</p>"
+    assert fe.extract_email(html, "foo.com") == "hello@foo.com"
     assert fe.extract_email("<p>designer@webagency.com jane@gmail.com</p>", "foo.com") == "jane@gmail.com"
-    assert fe.extract_email("<p>info@order.foo.com</p> <p>x@gmail.com</p>", {"foo.com"}) == "info@order.foo.com"
-    assert fe.extract_email("<p>info@foo.com</p>", {"www2.other.com", "foo.com"}) == "info@foo.com"   # redirected site
+    assert fe.extract_email("<p>hello@order.foo.com</p> <p>x@gmail.com</p>", {"foo.com"}) == "hello@order.foo.com"
+    assert fe.extract_email("<p>hello@foo.com</p>", {"www2.other.com", "foo.com"}) == "hello@foo.com"   # redirected site
 
 
 def test_obfuscated_and_cloudflare_protected_addresses():
-    assert fe.extract_email("<p>info [at] bar [dot] com</p>", "bar.com") == "info@bar.com"
+    assert fe.extract_email("<p>hello [at] bar [dot] com</p>", "bar.com") == "hello@bar.com"
     key = 0x2A
     hex_email = "%02x" % key + "".join("%02x" % (ord(c) ^ key) for c in "cf@foo.com")
     html = f'<a class="__cf_email__" data-cfemail="{hex_email}">[email protected]</a>'
@@ -72,8 +72,8 @@ class _Session:
 
 
 def test_contact_page_is_tried_when_the_homepage_has_no_email():
-    s = _Session({"http://foo.com": _Resp(body="<p>hi</p>"), "http://foo.com/contact": _Resp(body="<p>info@foo.com</p>", url="http://foo.com/contact")})
-    assert fe.find_email(s, "foo.com") == ("info@foo.com", True)
+    s = _Session({"http://foo.com": _Resp(body="<p>hi</p>"), "http://foo.com/contact": _Resp(body="<p>hello@foo.com</p>", url="http://foo.com/contact")})
+    assert fe.find_email(s, "foo.com") == ("hello@foo.com", True)
 
 
 def test_a_site_that_is_down_is_not_recorded_as_having_no_email(monkeypatch):
@@ -96,13 +96,13 @@ def test_a_timeout_gets_one_retry(monkeypatch):
             calls.append(url)
             if len(calls) == 1:
                 raise requests.Timeout("slow")
-            return _Resp(body="<p>info@foo.com</p>")
+            return _Resp(body="<p>hello@foo.com</p>")
 
-    assert fe.find_email(Flaky({}), "http://foo.com") == ("info@foo.com", True)
+    assert fe.find_email(Flaky({}), "http://foo.com") == ("hello@foo.com", True)
 
 
 def test_non_html_downloads_are_not_read():
-    s = _Session({"http://foo.com": _Resp(body="info@foo.com", ctype="application/pdf")})
+    s = _Session({"http://foo.com": _Resp(body="hello@foo.com", ctype="application/pdf")})
     assert fe.find_email(s, "http://foo.com") == (None, True)
 
 
@@ -113,3 +113,11 @@ def test_each_thread_gets_its_own_session():
     t.start()
     t.join()
     assert seen[0] is not fe.thread_session() and fe.thread_session() is fe.thread_session()
+
+
+def test_info_addresses_are_never_collected():
+    # Generic info@ inboxes are not answered, so they are skipped, and the page's next address is used instead.
+    assert fe.extract_email("<p>info@foo.com</p>", "foo.com") is None
+    assert fe.extract_email("<p>Info.LasVegas@foo.com information@foo.com</p>", "foo.com") is None
+    assert fe.extract_email("<p>info@foo.com maria@foo.com</p>", "foo.com") == "maria@foo.com"
+    assert fe.extract_email("<p>info@foo.com bob@gmail.com</p>", "foo.com") == "bob@gmail.com"
