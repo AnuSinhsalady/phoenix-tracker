@@ -15,12 +15,15 @@ at-a-time job, by design, so a bad restore can't silently overwrite good data.
 """
 import argparse
 import csv
+import re
 import shutil
 import subprocess
 import sys
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from migrate import connect  # noqa: E402
@@ -31,35 +34,67 @@ TABLES = ["users", "restaurants", "activities", "messages", "reminders"]
 KEEP_DAYS = 90   # local disk space is cheap; this is "undo a mistake", not long-term archival
 
 
-def run_backup() -> Path:
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
-    work = BACKUP_DIR / f"_tmp_{stamp}"
-    work.mkdir()
-    counts = {}
-    with connect() as pg:
-        for table in TABLES:
-            cur = pg.execute(f"SELECT * FROM {table} ORDER BY id")
-            cols = [d.name for d in cur.description]
-            rows = cur.fetchall()
-            with (work / f"{table}.csv").open("w", newline="", encoding="utf-8-sig") as f:
-                w = csv.writer(f)
-                w.writerow(cols)
-                w.writerows(rows)
-            counts[table] = len(rows)
+def backup_date(path: Path) -> datetime:
+    """When a backup was made, read from its name ('crm-backup-2026-12-09_2218[05].zip'). The file's own date is only
+    the fallback: copying or restoring a backup folder resets it and would make every old backup look new."""
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})?", path.name)
+    if m:
+        y, mo, d, h, mi, sec = (int(g) if g else 0 for g in m.groups())
+        try:
+            return datetime(y, mo, d, h, mi, sec)
+        except ValueError:
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime)
 
-    zip_path = BACKUP_DIR / f"crm-backup-{stamp}.zip"
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-        for csv_file in sorted(work.glob("*.csv")):
-            z.write(csv_file, csv_file.name)
-    shutil.rmtree(work)
 
-    cutoff = datetime.now() - timedelta(days=KEEP_DAYS)
+def delete_old_backups(keep: Path, now: datetime | None = None, keep_days: int = KEEP_DAYS) -> int:
+    """Removes backups made more than `keep_days` ago, never the one just made. Returns how many."""
+    cutoff = (now or datetime.now()) - timedelta(days=keep_days)
     removed = 0
     for old in BACKUP_DIR.glob("crm-backup-*.zip"):
-        if old != zip_path and datetime.fromtimestamp(old.stat().st_mtime) < cutoff:
+        if old != keep and backup_date(old) < cutoff:
             old.unlink()
             removed += 1
+    return removed
+
+
+def run_backup() -> Path:
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")   # seconds too: two runs in one minute must not overwrite each other
+    work = BACKUP_DIR / f"_tmp_{stamp}"
+    work.mkdir(exist_ok=True)
+    counts = {}
+    zip_path = BACKUP_DIR / f"crm-backup-{stamp}.zip"
+    try:
+        with connect() as pg:
+            # One snapshot for all five tables: without it a row added between two reads (a restaurant and its
+            # notes, say) could be in one CSV and missing from the other.
+            pg.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            pg.read_only = True
+            for table in TABLES:
+                cur = pg.execute(f"SELECT * FROM {table} ORDER BY id")
+                cols = [d.name for d in cur.description]
+                rows = cur.fetchall()
+                with (work / f"{table}.csv").open("w", newline="", encoding="utf-8-sig") as f:
+                    w = csv.writer(f)
+                    w.writerow(cols)
+                    w.writerows(rows)
+                counts[table] = len(rows)
+
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+            for csv_file in sorted(work.glob("*.csv")):
+                z.write(csv_file, csv_file.name)
+        with zipfile.ZipFile(zip_path) as z:   # a broken zip must not be allowed to push out the old good ones
+            bad = z.testzip()
+            if bad or len(z.namelist()) != len(TABLES):
+                raise RuntimeError(f"backup zip is incomplete ({bad or 'missing table'}); old backups were kept")
+    except BaseException:
+        zip_path.unlink(missing_ok=True)
+        raise
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+    removed = delete_old_backups(zip_path)
 
     print(f"Backed up: {', '.join(f'{t} {n}' for t, n in counts.items())}")
     print(f"Saved to {zip_path}")

@@ -12,15 +12,18 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent   # `python -m phoenix_leads` only works from here
 PYTHON = sys.executable
 WAIT_S = 150          # the servers ask for "a few minutes"; this is a bit more
 MAX_ATTEMPTS = 80      # ~3 hours of retrying, generous for a free, best-effort server
 
 
-def blocks_left(area: str) -> int | None:
-    out = subprocess.run([PYTHON, "-m", "phoenix_leads", "status"], capture_output=True, text=True).stdout
-    m = re.search(rf"osm:restaurants:{re.escape(area)}:standard\s+\d+ done, \d+ split, (complete|(\d+) blocks left)", out)
+def blocks_left(area: str, category: str = "restaurants") -> int | None:
+    out = subprocess.run([PYTHON, "-m", "phoenix_leads", "status"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=ROOT).stdout
+    m = re.search(rf"osm:{re.escape(category)}:{re.escape(area)}:standard\s+\d+ done, \d+ split, (complete|(\d+) blocks left)", out)
     if not m:
         return None
     return 0 if m.group(1) == "complete" else int(m.group(2))
@@ -33,15 +36,15 @@ def main() -> None:
     args = ap.parse_args()
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        left = blocks_left(args.area)
+        left = blocks_left(args.area, args.category)
         if left == 0:
             print(f"Done: the {args.area} OpenStreetMap sweep is complete.")
             return
         stamp = datetime.now().strftime("%H:%M:%S")
         print(f"[{stamp}] attempt {attempt}: {left if left is not None else '?'} block(s) left, running collect...")
         r = subprocess.run([PYTHON, "-m", "phoenix_leads", "collect", "--source", "osm",
-                             "--area", args.area, "--category", args.category])
-        if r.returncode == 0 and blocks_left(args.area) == 0:
+                             "--area", args.area, "--category", args.category], cwd=ROOT)
+        if r.returncode == 0 and blocks_left(args.area, args.category) == 0:
             print(f"Done: the {args.area} OpenStreetMap sweep is complete.")
             return
         print(f"  stopped early (servers busy or a block failed); waiting {WAIT_S}s before trying again...")
