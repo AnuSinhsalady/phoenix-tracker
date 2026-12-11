@@ -124,7 +124,9 @@
   <div class="dialog-body">
     <div class="form-field mb-3"><label class="form-label" for="ePhone">Phone</label><input class="form-control" id="ePhone" type="tel"></div>
     <div class="form-field mb-3"><label class="form-label" for="eEmail">Email</label><input class="form-control" id="eEmail" type="email"></div>
-    <div class="form-field"><label class="form-label" for="eWebsite">Website</label><input class="form-control" id="eWebsite" type="url" placeholder="https://"></div>
+    <div class="form-field mb-3"><label class="form-label" for="eWebsite">Website</label><input class="form-control" id="eWebsite" type="url" placeholder="https://"></div>
+    <div class="form-field mb-3"><label class="form-label" for="eInstagram">Instagram</label><input class="form-control" id="eInstagram" type="text" placeholder="@name or the profile link" autocapitalize="off" autocomplete="off"></div>
+    <div class="form-field"><label class="form-label" for="eFacebook">Facebook</label><input class="form-control" id="eFacebook" type="text" placeholder="page name or the page link" autocapitalize="off" autocomplete="off"></div>
   </div>
   <div class="dialog-footer"><button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">Cancel</button>
     <button type="submit" class="btn-solid theme-primary">Save</button></div>
@@ -167,6 +169,23 @@ ready.then(async () => {
     } catch (err) { fail(err); draw(); }
   }
 
+  // Instagram/Facebook links: accepts "@name", "name" or a pasted link, and always gives back a clean
+  // https link on that site (or null for empty, undefined for "that isn't one"). Nothing else is ever
+  // saved or turned into a clickable link.
+  function socialUrl(kind, text) {
+    let t = (text || "").trim();
+    if (!t) return null;
+    const host = kind === "instagram" ? "instagram.com" : "facebook.com";
+    if (/^[\w.\-@]{2,81}$/.test(t)) t = `https://www.${host}/${t.replace(/^@/, "")}`;
+    else if (!/^https?:\/\//i.test(t)) t = "https://" + t;
+    let u;
+    try { u = new URL(t); } catch { return undefined; }
+    const h = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+    if (!["http:", "https:"].includes(u.protocol) || !(h === host || (kind === "facebook" && h === "fb.com"))) return undefined;
+    if (u.pathname.replace(/\//g, "") === "") return undefined;
+    return `https://www.${host}${u.pathname}` + (u.pathname.includes("profile.php") ? u.search : "");
+  }
+
   function draw() {
     document.title = `${L.name} · Phoenix POS CRM`;
     $("crumb").textContent = L.name;
@@ -178,10 +197,15 @@ ready.then(async () => {
     $("dnc").classList.toggle("d-none", !L.do_not_contact);
     const site = L.website ? L.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "";
     const href = L.website && /^https?:\/\//i.test(L.website) ? L.website : "https://" + (L.website || "");
+    const ig = socialUrl("instagram", L.instagram_url), fb = socialUrl("facebook", L.facebook_url);
+    const handle = u => esc(u.replace(/^https:\/\/www\.(instagram|facebook)\.com\//, "").replace(/\/$/, ""));
+    const fromSite = L.social_source && L.social_source !== "manual" ? ' <span class="small fg-secondary">· from their website</span>' : "";
     $("contact").innerHTML = [
       ["telephone", L.phone ? `<a href="tel:${esc(L.phone.replace(/[^\d+]/g, ""))}">${esc(L.phone)}</a>` : '<span class="fg-secondary">No phone</span>'],
       ["envelope", L.email ? `<a href="mailto:${esc(L.email)}">${esc(L.email)}</a>` : '<span class="fg-secondary">No email yet</span>'],
       ["globe", L.website ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(site)}</a>` : '<span class="fg-secondary">No website</span>'],
+      ["instagram", ig ? `<a href="${esc(ig)}" target="_blank" rel="noopener">${handle(ig)}</a>${fromSite}` : '<span class="fg-secondary">No Instagram yet</span>'],
+      ["facebook", fb ? `<a href="${esc(fb)}" target="_blank" rel="noopener">${handle(fb)}</a>${ig ? "" : fromSite}` : '<span class="fg-secondary">No Facebook yet</span>'],
       ["geo-alt", L.address ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([L.name, L.address, L.city, L.zip].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${esc([L.address, L.zip].filter(Boolean).join(", "))}</a>` : '<span class="fg-secondary">No address</span>'],
       ["clock", L.hours ? `<div class="small" style="min-width:12rem">${fmtHours(L.hours)}</div>` : '<span class="fg-secondary">Hours unknown</span>'],
       ["patch-check", L.licensed_on ? `Licensed ${licenseMonth(L)} <span class="fg-secondary">· ${esc(L.license_source)} · ${esc(L.license_no)}${L.license_status && L.license_status !== "New business" ? " · " + esc(L.license_status) : ""}</span>
@@ -221,13 +245,21 @@ ready.then(async () => {
   const editDlg = $("editDialog");
   $("editBtn").onclick = () => {
     $("ePhone").value = L.phone || ""; $("eEmail").value = L.email || ""; $("eWebsite").value = L.website || "";
+    $("eInstagram").value = L.instagram_url || ""; $("eFacebook").value = L.facebook_url || "";
     dialog(editDlg, "show");
   };
   $("editForm").onsubmit = async e => {
     e.preventDefault();
     const v = k => $(k).value.trim() || null;
+    const ig = socialUrl("instagram", $("eInstagram").value), fb = socialUrl("facebook", $("eFacebook").value);
+    if (ig === undefined || fb === undefined) {   // keep the form open so nothing typed is lost
+      toast("That isn't an Instagram or Facebook link. Type @name, or paste the page link.", "danger");
+      return;
+    }
+    const changes = { phone: v("ePhone"), email: v("eEmail"), website: v("eWebsite"), instagram_url: ig, facebook_url: fb };
+    if (ig !== (L.instagram_url || null) || fb !== (L.facebook_url || null)) changes.social_source = "manual";
     await dialog(editDlg, "hide");
-    save({ phone: v("ePhone"), email: v("eEmail"), website: v("eWebsite") }, "Contact details saved");
+    save(changes, "Contact details saved");
   };
 
   // Timeline: everything that happened, newest first, plus tracked emails/texts once sending exists.
