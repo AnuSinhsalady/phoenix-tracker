@@ -108,7 +108,7 @@ async function signOut() { await sb.auth.signOut(); window.top.location.replace(
 
 // All restaurants, fetched in parallel pages of 1,000 (the most Supabase returns per request).
 const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng," +
-  "license_no,license_source,license_status,licensed_on,licensed_on_estimated,owner_first,owner_names,owner_license_status";
+  "license_no,license_source,license_status,licensed_on,licensed_on_estimated,owner_first,owner_names,owner_license_status,email_quality,website_status";
 async function loadLeads() {
   const total = await must(sb.from("restaurants").select("id", { count: "exact", head: true }));
   const pages = await Promise.all([...Array(Math.ceil(total / 1000)).keys()].map(i =>
@@ -146,12 +146,16 @@ function newBadge(r) {
 // Email: sent by hand from each person's own Gmail (the Outreach page and each restaurant's page).
 // Templates use {restaurant}, {street} and {my name}; edits are saved in this browser.
 const EMAIL_TEMPLATES = {
-  new: { label: "New restaurant: congrats + intro", subject: "Congrats on opening {restaurant}",
-    body: "Hi {restaurant} team,\n\nCongrats on the new spot at {street}! I'm {my name} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering and fast checkout.\n\nIf you're still setting up how you take orders and payments, I'd be glad to show you in 15 minutes, or you can try it free for 30 days.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
-  intro: { label: "Intro + free trial", subject: "A faster iPad POS for {restaurant}",
-    body: "Hi {restaurant} team,\n\nI'm {my name} with Phoenix POS, an iPad point-of-sale made for independent restaurants: floor plans, kiosk ordering, and fast checkout. Want to try it free for 30 days?\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
-  follow: { label: "Follow-up", subject: "Following up: Phoenix POS for {restaurant}",
-    body: "Hi again! Just checking whether you had a chance to look at Phoenix POS. Happy to answer any questions.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  new: { label: "1. New restaurant: congrats + intro", subject: "{restaurant} register",
+    body: "Hi {restaurant} team,\n\nSaw you're opening on {street}. Congrats.\n\nPicking a register is usually one of the last things sorted before opening. Phoenix POS is an iPad register made for independents: floor plans, kiosk ordering and fast checkout, free for 30 days.\n\nWorth a look? I can send a 2-minute video, or stop by with an iPad.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  intro: { label: "1. Established restaurant: intro", subject: "{restaurant} checkout",
+    body: "Hi {restaurant} team,\n\nIf checkout ever bogs down on a busy Friday night, that's what Phoenix POS is built to fix. It's an iPad register for independent restaurants with floor plans, kiosk ordering and fast payment, free for 30 days.\n\nOpen to a 15-minute look, in person or on video?\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  follow: { label: "2. Follow-up (day 4): kiosk ordering", subject: "kiosk ordering",
+    body: "Hi {restaurant} team,\n\nOne thing I left out: guests can order and pay at a kiosk, so your counter staff can focus on the food. Want the 2-minute video?\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  floor: { label: "3. Follow-up (day 10): floor plan", subject: "floor plan",
+    body: "Hi {restaurant} team,\n\nServers can see which tables are open or waiting on the check at a glance. I can set up a demo iPad with your own menu on it so you can see it. Interested?\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
+  breakup: { label: "4. Last note (day 17)", subject: "closing the loop",
+    body: "Hi {restaurant} team,\n\nI'll stop here so I don't clog your inbox. If a new register comes up later, I'm at getphoenixpos.com. Good luck with {restaurant}.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
   demo: { label: "Book a demo", subject: "15-minute demo for {restaurant}?",
     body: "Would a quick 15-minute demo this week work? I can come by or do it over video.\n\n{my name}\nPhoenix POS · getphoenixpos.com" },
 };
@@ -167,7 +171,9 @@ function fillEmail(text, r) {
     .replaceAll("{street}", street).replaceAll("{restaurant}", r.name || "").replaceAll("{my name}", D.me?.name || "");
 }
 // The law on sales emails (CAN-SPAM) needs a real postal address and a way to say no in every email.
-function mailAddress() { return (localStorage.getItem("px-mail-address") || "").trim(); }
+// The business address printed under every sales email. Change it on the Outreach page; this is the default.
+const DEFAULT_MAIL_ADDRESS = "Phoenix POS, 558 East Oakey Blvd, Las Vegas, NV 89104";
+function mailAddress() { return (localStorage.getItem("px-mail-address") ?? DEFAULT_MAIL_ADDRESS).trim(); }
 function mailFooter() {
   const a = mailAddress();
   return a ? `\n\n--\n${a}\nNot interested? Reply "stop" and I won't email you again.` : "";

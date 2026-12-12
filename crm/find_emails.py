@@ -265,7 +265,7 @@ def main() -> None:
     args = ap.parse_args()
 
     with connect() as pg:
-        where = "website <> '' AND (email IS NULL OR email = '')"
+        where = "website <> '' AND (email IS NULL OR email = '') AND COALESCE(website_status, '') NOT LIKE 'dead%'"   # dead = domain gone
         if not args.retry_failed:
             # NOT EXISTS, not NOT IN: one NULL restaurant_id would make NOT IN skip every restaurant
             where += (" AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.restaurant_id = restaurants.id "
