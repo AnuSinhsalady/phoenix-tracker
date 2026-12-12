@@ -6,8 +6,8 @@
   <title>Restaurant · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261213" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261213" rel="stylesheet">
+  <link href="assets/app.css?v=20261214" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261214" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads" data-scope="off" data-leads="off">
 <main class="container-fluid py-7 md:px-7">
@@ -122,6 +122,7 @@
   <div class="dialog-header"><h5 class="dialog-title" id="editTitle">Edit contact details</h5>
     <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button></div>
   <div class="dialog-body">
+    <div class="form-field mb-3"><label class="form-label" for="eOwner">Owner name</label><input class="form-control" id="eOwner" type="text" placeholder="e.g. Maria Lopez" autocomplete="off"><div class="form-text">Used for "Hi Maria," in emails.</div></div>
     <div class="form-field mb-3"><label class="form-label" for="ePhone">Phone</label><input class="form-control" id="ePhone" type="tel"></div>
     <div class="form-field mb-3"><label class="form-label" for="eEmail">Email</label><input class="form-control" id="eEmail" type="email"></div>
     <div class="form-field mb-3"><label class="form-label" for="eWebsite">Website</label><input class="form-control" id="eWebsite" type="url" placeholder="https://"></div>
@@ -134,8 +135,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261213"></script>
-<script src="assets/app.js?v=20261213"></script>
+<script src="assets/config.js?v=20261214"></script>
+<script src="assets/app.js?v=20261214"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -200,7 +201,11 @@ ready.then(async () => {
     const ig = socialUrl("instagram", L.instagram_url), fb = socialUrl("facebook", L.facebook_url);
     const handle = u => esc(u.replace(/^https:\/\/www\.(instagram|facebook)\.com\//, "").replace(/\/$/, ""));
     const fromSite = L.social_source && L.social_source !== "manual" ? ' <span class="small fg-secondary">· from their website</span>' : "";
+    const gone = L.owner_license_status && !["Active", "Issued", "Pending", "Temp Active"].includes(L.owner_license_status);
     $("contact").innerHTML = [
+      ["person", L.owner_names ? `${esc(L.owner_names)}${L.owner_entity ? ` <span class="fg-secondary">· ${esc(L.owner_entity)}</span>` : ""}<div class="small fg-secondary">${L.owner_source === "manual" ? "Added by hand" : "From the " + esc(L.owner_source || "city license")}.</div>${gone ? `<div class="small"><span class="badge badge-subtle theme-warning">City license: ${esc(L.owner_license_status)}</span> This restaurant may have closed.</div>` : ""}` :
+        L.owner_entity ? `${esc(L.owner_entity)} <span class="fg-secondary">· no person named on the license</span>${gone ? ` <span class="badge badge-subtle theme-warning">License ${esc(L.owner_license_status)}</span>` : ""}` :
+        '<span class="fg-secondary">Owner not known yet</span>'],
       ["telephone", L.phone ? `<a href="tel:${esc(L.phone.replace(/[^\d+]/g, ""))}">${esc(L.phone)}</a>` : '<span class="fg-secondary">No phone</span>'],
       ["envelope", L.email ? `<a href="mailto:${esc(L.email)}">${esc(L.email)}</a>` : '<span class="fg-secondary">No email yet</span>'],
       ["globe", L.website ? `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(site)}</a>` : '<span class="fg-secondary">No website</span>'],
@@ -246,6 +251,7 @@ ready.then(async () => {
   $("editBtn").onclick = () => {
     $("ePhone").value = L.phone || ""; $("eEmail").value = L.email || ""; $("eWebsite").value = L.website || "";
     $("eInstagram").value = L.instagram_url || ""; $("eFacebook").value = L.facebook_url || "";
+    $("eOwner").value = L.owner_source === "manual" ? (L.owner_names || "") : (L.owner_names || "").replace(/ \([^)]*\)/g, "");
     dialog(editDlg, "show");
   };
   $("editForm").onsubmit = async e => {
@@ -258,6 +264,11 @@ ready.then(async () => {
     }
     const changes = { phone: v("ePhone"), email: v("eEmail"), website: v("eWebsite"), instagram_url: ig, facebook_url: fb };
     if (ig !== (L.instagram_url || null) || fb !== (L.facebook_url || null)) changes.social_source = "manual";
+    const owner = $("eOwner").value.trim().replace(/\s+/g, " ") || null;   // typed by hand: the first word is the greeting
+    const shownBefore = L.owner_source === "manual" ? (L.owner_names || null) : (L.owner_names || "").replace(/ \([^)]*\)/g, "") || null;
+    if (owner !== shownBefore) Object.assign(changes, owner ?
+      { owner_names: owner, owner_first: /^[A-Za-z][A-Za-z'’-]+$/.test(owner.split(" ")[0]) && owner.includes(" ") ? owner.split(" ")[0] : null, owner_source: "manual" } :
+      { owner_names: null, owner_first: null, owner_source: null });
     await dialog(editDlg, "hide");
     save(changes, "Contact details saved");
   };

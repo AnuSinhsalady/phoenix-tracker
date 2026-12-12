@@ -108,7 +108,7 @@ async function signOut() { await sb.auth.signOut(); window.top.location.replace(
 
 // All restaurants, fetched in parallel pages of 1,000 (the most Supabase returns per request).
 const LEAD_COLS = "id,name,phone,email,cuisine,address,city,zip,website,found_on,status,assigned_to,do_not_contact,sms_consent_at,last_contact_at,lat,lng," +
-  "license_no,license_source,license_status,licensed_on,licensed_on_estimated";
+  "license_no,license_source,license_status,licensed_on,licensed_on_estimated,owner_first,owner_names,owner_license_status";
 async function loadLeads() {
   const total = await must(sb.from("restaurants").select("id", { count: "exact", head: true }));
   const pages = await Promise.all([...Array(Math.ceil(total / 1000)).keys()].map(i =>
@@ -162,6 +162,7 @@ function emailTemplate(key) {
 function fillEmail(text, r) {
   const street = (r.address || "").split(",")[0].trim();
   return text
+    .replace(/Hi \{restaurant\} team,/g, r.owner_first ? `Hi ${r.owner_first},` : "Hi {restaurant} team,")   // "Hi Maria," when the city license names the owner
     .replace(/ (at|on) \{street\}/g, street ? ` $1 ${street}` : "")      // "at {street}" disappears when there's no address
     .replaceAll("{street}", street).replaceAll("{restaurant}", r.name || "").replaceAll("{my name}", D.me?.name || "");
 }
