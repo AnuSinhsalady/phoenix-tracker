@@ -6,8 +6,8 @@
   <title>Outreach · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261216" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261216" rel="stylesheet">
+  <link href="assets/app.css?v=20261217" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261217" rel="stylesheet">
   <style>
     .px-preview { white-space: pre-wrap; font-size: .9rem; background: var(--bs-bg-1, transparent); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem; max-height: 22rem; overflow: auto; }
   </style>
@@ -15,7 +15,7 @@
 <body class="bg-2 px-loading" data-page="outreach">
 <main class="container-fluid py-7 md:px-7">
   <div class="px-pagehead"><div><h1>Outreach</h1>
-    <p>Email restaurants one at a time from your own Gmail. Each one opens as a ready-to-send draft; press <strong>I sent it</strong> and it's logged on the restaurant's history.</p></div></div>
+    <p>Email restaurants one at a time from your own Gmail. Each email is logged on the restaurant's history.</p></div></div>
 
   <div class="row g-5">
     <div class="md:col-5">
@@ -67,8 +67,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261216"></script>
-<script src="assets/app.js?v=20261216"></script>
+<script src="assets/config.js?v=20261217"></script>
+<script src="assets/app.js?v=20261217"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -135,16 +135,40 @@ ready.then(async () => {
       <div class="fw-semibold mb-3">${esc(subject)}</div>
       <div class="px-preview mb-4">${esc(body)}</div>
       ${needAddr ? '<div class="alert theme-warning small mb-4"><i class="bi bi-exclamation-triangle"></i> Add your mailing address (on the left) first: every sales email needs one.</div>' : ""}
+      ${gm.connected ? `<div class="d-flex flex-wrap gap-3">
+        <button class="btn-solid theme-primary" id="send" ${needAddr ? "disabled" : ""}><i class="bi bi-send"></i> Send</button>
+        <button class="btn-outline theme-secondary ms-auto" id="skip"><i class="bi bi-skip-forward"></i> Skip</button>
+      </div>
+      <div class="small fg-secondary mt-3">Sends right away from <strong>${esc(gm.address)}</strong> and logs it on the restaurant's history. Read the preview first: a sent email can't be taken back.</div>` : `
+      ${gm.configured ? `<div class="alert theme-info small mb-4 d-flex flex-wrap align-items-center gap-3"><span><i class="bi bi-lightning"></i> Send without leaving this page: connect your Gmail once.</span>
+        <button class="btn-solid theme-primary btn-sm ms-auto" id="connect" type="button"><i class="bi bi-google"></i> Connect Gmail</button></div>` : ""}
       <div class="d-flex flex-wrap gap-3">
         <a class="btn-solid theme-primary ${needAddr ? "disabled" : ""}" id="gmail" target="_blank" rel="noopener" ${needAddr ? 'aria-disabled="true" tabindex="-1"' : `href="${esc(gmailLink(l.email, subject, body))}"`}>
           <i class="bi bi-envelope-arrow-up"></i> Open in Gmail</a>
         <button class="btn-outline theme-success" id="sent" ${opened ? "" : "disabled"} title="Press after you've sent it in Gmail"><i class="bi bi-check-lg"></i> I sent it</button>
         <button class="btn-outline theme-secondary ms-auto" id="skip"><i class="bi bi-skip-forward"></i> Skip</button>
       </div>
-      <div class="small fg-secondary mt-3">Gmail opens in a new tab. Send it there, come back, and press <strong>I sent it</strong>.</div>`;
-    if (!needAddr) $("gmail").onclick = () => { opened = true; $("sent").disabled = false; };
+      <div class="small fg-secondary mt-3">Gmail opens in a new tab. Send it there, come back, and press <strong>I sent it</strong>.</div>`}`;
+    if (!gm.connected && !needAddr) $("gmail").onclick = () => { opened = true; $("sent").disabled = false; };
     $("skip").onclick = () => { skipped.add(l.id); opened = false; render(); };
-    $("sent").onclick = async () => {
+    if (gm.connected && !needAddr) $("send").onclick = async () => {
+      if (busy) return;
+      busy = true; $("send").disabled = true; $("send").innerHTML = '<i class="bi bi-hourglass-split"></i> Sending…';
+      try {
+        const res = await gmailApi("send", { restaurant_id: l.id, subject, body });
+        l.last_contact = new Date().toISOString();         // the database marks it Contacted; mirror that here
+        if (l.status === "New") l.status = "Contacted";
+        sentToday++; skipped.add(l.id);
+        toast(`Sent to ${res.to}${res.logged ? "" : " (but logging it failed: add a note on its page)"}`);
+        render();
+      } catch (err) {
+        if (err.reconnect) { gm.connected = false; render(); drawSender(); }
+        else { $("send").disabled = false; $("send").innerHTML = '<i class="bi bi-send"></i> Send'; }
+        fail(err);
+      } finally { busy = false; }
+    };
+    if (gm.configured && !gm.connected) $("connect").onclick = () => connectGmail("outreach");
+    if (!gm.connected) $("sent").onclick = async () => {
       if (busy) return;
       busy = true; $("sent").disabled = true;
       try {
@@ -160,6 +184,17 @@ ready.then(async () => {
     };
   }
 
+  // Is this person's Gmail connected for sending from here? (Falls back to "Open in Gmail" if not.)
+  let gm = { configured: false, connected: false, address: null };
+  function drawSender() {
+    if (!gm.connected) return;
+    $("sender").innerHTML = `Emails go out from your Gmail, <strong>${esc(gm.address)}</strong>: they show in its Sent folder and replies arrive there.
+      <button class="btn-text theme-secondary btn-sm" id="disc" type="button">Disconnect Gmail</button>`;
+    $("disc").onclick = async () => { await disconnectGmail(); gm.connected = false; render(); location.reload(); };
+  }
+  gmailReturnNotice();
+  try { gm = await gmailApi("status"); } catch { /* the server isn't reachable: keep the Open-in-Gmail flow */ }
+  drawSender();
   try {
     const start = new Date(); start.setHours(0, 0, 0, 0);
     sentToday = await must(sb.from("activities").select("id", { count: "exact", head: true })

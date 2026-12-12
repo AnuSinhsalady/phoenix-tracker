@@ -183,6 +183,36 @@ function gmailLink(to, subject, body) {
   const q = new URLSearchParams({ authuser: D.me?.email || "", view: "cm", fs: "1", to: to || "", su: subject, body });
   return "https://mail.google.com/mail/?" + q.toString().replace(/\+/g, "%20");
 }
+// Sending straight from the CRM through the user's own Gmail (Supabase Edge Function "gmail", supabase/functions/gmail).
+async function gmailApi(action, payload = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${CRM_CONFIG.url}/functions/v1/gmail`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token || ""}`, apikey: CRM_CONFIG.key },
+    body: JSON.stringify({ action, ...payload }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || `Gmail: error ${r.status}`); e.reconnect = !!data.reconnect; throw e; }
+  return data;
+}
+// Google's sign-in can't run inside the split-view panel, so it takes over the whole window and comes back after.
+async function connectGmail(returnTo) {
+  try { const { url } = await gmailApi("start", { return_to: returnTo }); window.top.location.href = url; } catch (err) { fail(err); }
+}
+async function disconnectGmail() {
+  try { await gmailApi("disconnect"); toast("Gmail disconnected"); } catch (err) { fail(err); }
+}
+// After Google sends the browser back: say how it went, then tidy the address bar.
+function gmailReturnNotice() {
+  const q = new URLSearchParams(location.search), g = q.get("gmail");
+  if (!g) return;
+  const why = { expired: "the sign-in took too long, try again", scope: 'the "Send email on your behalf" box was left unticked',
+    access_denied: "access was declined", cancelled: "it was cancelled", google: "Google didn't finish the sign-in" }[q.get("why")] || "something went wrong";
+  if (g === "connected") toast("Gmail connected: you can send from the CRM now.");
+  else toast(`Gmail wasn't connected: ${why}.`, "danger");
+  q.delete("gmail"); q.delete("why");
+  history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
+}
 
 const ready = (async () => {
   if (CRM_CONFIG.key.startsWith("PASTE_")) {

@@ -6,8 +6,8 @@
   <title>Restaurant · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261216" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261216" rel="stylesheet">
+  <link href="assets/app.css?v=20261217" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261217" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads" data-scope="off" data-leads="off">
 <main class="container-fluid py-7 md:px-7">
@@ -91,11 +91,13 @@
             <input class="form-control form-control-sm mb-3" id="subject" aria-label="Subject">
             <textarea class="form-control form-control-sm mb-3" rows="6" id="body" aria-label="Email text"></textarea>
             <div class="d-flex gap-3 flex-wrap">
+              <button class="btn-solid theme-primary btn-sm d-none" id="sendNow"><i class="bi bi-send"></i> Send now</button>
               <a class="btn-solid theme-primary btn-sm" id="gmail" target="_blank" rel="noopener"><i class="bi bi-envelope-arrow-up"></i> Open in Gmail</a>
               <a class="btn-outline theme-secondary btn-sm" id="mailto" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Other email app</a>
               <button class="btn-outline theme-secondary btn-sm" id="copyEmail"><i class="bi bi-clipboard"></i> Copy</button>
               <button class="btn-outline theme-success btn-sm ms-auto" id="logEmail"><i class="bi bi-check-lg"></i> Log as sent</button>
             </div>
+            <div class="small fg-secondary mt-3" id="gmailState"></div>
           </div>
           <div class="tab-pane" id="tSms">
             <div id="smsBlocked" class="alert theme-warning small d-none mb-3"></div>
@@ -135,8 +137,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261216"></script>
-<script src="assets/app.js?v=20261216"></script>
+<script src="assets/config.js?v=20261217"></script>
+<script src="assets/app.js?v=20261217"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -327,7 +329,33 @@ ready.then(async () => {
       a.toggleAttribute("aria-disabled", blocked);
     }
     $("addrWarn").classList.toggle("d-none", !!mailAddress() || !!L.do_not_contact);
+    $("sendNow").disabled = blocked || !L.email || /^info/i.test(L.email || "");
   }
+  // Send straight from here when this person's Gmail is connected; otherwise keep "Open in Gmail".
+  let gm = { configured: false, connected: false, address: null }, sending = false;
+  function drawGmail() {
+    $("sendNow").classList.toggle("d-none", !gm.connected);
+    $("gmail").classList.toggle("btn-solid", !gm.connected); $("gmail").classList.toggle("btn-outline", gm.connected);
+    $("gmail").classList.toggle("theme-primary", !gm.connected); $("gmail").classList.toggle("theme-secondary", gm.connected);
+    $("gmailState").innerHTML = gm.connected ? `<strong>Send now</strong> sends from ${esc(gm.address)} and logs it here. A sent email can't be taken back.` :
+      gm.configured ? `<button class="btn-text theme-primary btn-sm" id="connectGmail" type="button"><i class="bi bi-google"></i> Connect Gmail</button> to send from here without opening a draft.` : "";
+    if (gm.configured && !gm.connected) $("connectGmail").onclick = () => connectGmail(`lead?id=${L.id}`);
+  }
+  $("sendNow").onclick = async () => {
+    if (sending) return;
+    sending = true; $("sendNow").disabled = true;
+    try {
+      const res = await gmailApi("send", { restaurant_id: L.id, subject: $("subject").value, body: $("body").value });
+      L = await must(sb.from("restaurants").select("*").eq("id", L.id).single());   // now Contacted, with a last-contact date
+      draw(); tellParent({ type: "px-lead", lead: L }); await timeline();
+      toast(`Sent to ${res.to}`);
+    } catch (err) {
+      if (err.reconnect) { gm.connected = false; drawGmail(); }
+      fail(err);
+    } finally { sending = false; setMailto(); }
+  };
+  gmailReturnNotice();
+  gmailApi("status").then(s => { gm = s; drawGmail(); }).catch(() => {});
   function setSmsto() {
     $("smsto").href = `sms:${(L.phone || "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent($("smsBody").value)}`;
     const blocked = $("smsto").classList.contains("disabled");
