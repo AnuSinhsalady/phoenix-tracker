@@ -6,8 +6,8 @@
   <title>Outreach · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261217" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261217" rel="stylesheet">
+  <link href="assets/app.css?v=20261218" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261218" rel="stylesheet">
   <style>
     .px-preview { white-space: pre-wrap; font-size: .9rem; background: var(--bs-bg-1, transparent); border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: 1rem; max-height: 22rem; overflow: auto; }
   </style>
@@ -39,6 +39,7 @@
           <select class="form-control mb-3" id="tpl" aria-label="Template"></select>
           <input class="form-control mb-3" id="subject" aria-label="Subject">
           <textarea class="form-control mb-2" rows="9" id="body" aria-label="Email text"></textarea>
+          <div class="small fg-secondary mb-2" id="tplNow"></div>
           <div class="small fg-secondary">Blanks filled in for each restaurant: <code>{restaurant}</code> <code>{street}</code> <code>{my name}</code>. Your edits are saved in this browser.</div>
         </div>
       </div>
@@ -67,8 +68,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261217"></script>
-<script src="assets/app.js?v=20261217"></script>
+<script src="assets/config.js?v=20261218"></script>
+<script src="assets/app.js?v=20261218"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -80,13 +81,24 @@ ready.then(async () => {
   $("sender").innerHTML = `Gmail opens in <strong>${esc(D.me.email)}</strong>. If you're signed in to Gmail as someone else, the draft opens there instead, so check the "From" line before sending.`;
 
   // Template picker and editor
-  $("tpl").innerHTML = Object.entries(EMAIL_TEMPLATES).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("");
-  $("tpl").value = EMAIL_TEMPLATES[params.get("tpl")] ? params.get("tpl") : "new";
-  function loadTpl() { const t = emailTemplate($("tpl").value); $("subject").value = t.subject; $("body").value = t.body; render(); }
-  function saveTpl() { localStorage.setItem("px-tpl-" + $("tpl").value, JSON.stringify({ subject: $("subject").value, body: $("body").value })); render(); }
+  // "Auto" picks the first email by how long the restaurant has been open; the editor shows (and saves) the one in use.
+  $("tpl").innerHTML = `<option value="auto">Auto: congrats for new restaurants, intro for established ones</option>` +
+    Object.entries(EMAIL_TEMPLATES).map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("");
+  $("tpl").value = Object.hasOwn(EMAIL_TEMPLATES, params.get("tpl")) ? params.get("tpl") : "auto";
+  let shownKey = null;                                   // which template the editor boxes currently hold
+  let lastKey = "intro";                                 // the last one shown: kept when the queue is empty, so the editor never goes blank
+  const keyFor = l => $("tpl").value === "auto" ? (l ? autoTemplateKey(l) : (shownKey || lastKey)) : $("tpl").value;
+  function syncTpl(l) {
+    const key = keyFor(l);
+    if (key === shownKey) return;
+    const t = emailTemplate(key); $("subject").value = t.subject; $("body").value = t.body; shownKey = lastKey = key;
+    $("tplNow").innerHTML = `Editing: <strong>${esc(EMAIL_TEMPLATES[key].label)}</strong>${$("tpl").value === "auto" ? " (picked automatically for this restaurant)" : ""}`;
+  }
+  function loadTpl() { shownKey = null; render(); }
+  function saveTpl() { if (!shownKey) return; localStorage.setItem("px-tpl-" + shownKey, JSON.stringify({ subject: $("subject").value, body: $("body").value })); render(); }
   $("tpl").onchange = loadTpl;
   $("subject").oninput = $("body").oninput = saveTpl;
-  $("resetTpl").onclick = () => { localStorage.removeItem("px-tpl-" + $("tpl").value); loadTpl(); toast("Template reset"); };
+  $("resetTpl").onclick = () => { if (!shownKey) return; localStorage.removeItem("px-tpl-" + shownKey); loadTpl(); toast("Template reset"); };
   $("addr").value = mailAddress();
   $("addr").oninput = () => { localStorage.setItem("px-mail-address", $("addr").value); render(); };
   $("group").value = ["new", "soon", "all"].includes(params.get("group")) ? params.get("group") : "new";
@@ -117,41 +129,49 @@ ready.then(async () => {
     $("today").innerHTML = `Sent today: <strong>${sentToday}</strong>` +
       (sentToday >= DAILY ? ` <span class="badge badge-subtle theme-warning" title="Sending many cold emails from a personal Gmail can get it marked as spam">${DAILY}+ today: consider stopping</span>` : ` of about ${DAILY}`);
     if (!l) {
+      syncTpl(null);                                  // keep the editor boxes filled even when nobody is left
       $("pos").textContent = "Nobody left";
       $("queue").innerHTML = `<p class="mb-2">No restaurants left to email in this group.</p>
         <p class="small fg-secondary mb-0">${SCOPE === "mine" ? 'You\'re on <strong>My Leads</strong>, which only shows restaurants assigned to you: tap <strong>All Leads</strong> at the top. ' : ""}Try another group above, or untick "nobody has contacted yet".</p>`;
       return;
     }
+    syncTpl(l);
     const subject = fillEmail($("subject").value, l);
     const body = fillEmail($("body").value, l) + mailFooter();
+    const age = ageInfo(l);
     const needAddr = !mailAddress();
+    // "Congrats on opening" must never go to a restaurant that has been open a while: block it until the template is changed.
+    const wrongTpl = shownKey === "new" && !age.isNew;
+    const blocked = needAddr || wrongTpl;
     $("pos").textContent = `${all.length - left.length + 1} of ${all.length}`;
     $("queue").innerHTML = `
       <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
         <a class="fw-semibold fs-lg text-decoration-none fg-body" href="lead.html?id=${l.id}" target="_blank" rel="noopener">${esc(l.name)}</a>
-        ${newBadge({ ...l, license_age: licenseAge(l.licensed_on) })}</div>
+        ${ageBadge(l)}<span class="small fg-secondary">${esc(age.detail)}</span></div>
       <div class="small fg-secondary mb-4">${esc(l.email)}${l.address ? " · " + esc(l.address) : ""}${l.cuisine ? " · " + esc(l.cuisine) : ""}</div>
       <div class="small fg-secondary mb-1">Subject</div>
       <div class="fw-semibold mb-3">${esc(subject)}</div>
       <div class="px-preview mb-4">${esc(body)}</div>
+      ${wrongTpl ? `<div class="alert theme-danger small mb-4"><i class="bi bi-exclamation-octagon"></i> This email says <strong>congrats on opening</strong>, but ${esc(l.name)} ${age.label === "Age unknown" ? "has no license date (so it isn't known to be new)" : "has been open a while"}.
+        Sending is blocked: change the template above to <strong>Auto</strong> or an intro for established restaurants.</div>` : ""}
       ${needAddr ? '<div class="alert theme-warning small mb-4"><i class="bi bi-exclamation-triangle"></i> Add your mailing address (on the left) first: every sales email needs one.</div>' : ""}
       ${gm.connected ? `<div class="d-flex flex-wrap gap-3">
-        <button class="btn-solid theme-primary" id="send" ${needAddr ? "disabled" : ""}><i class="bi bi-send"></i> Send</button>
+        <button class="btn-solid theme-primary" id="send" ${blocked ? "disabled" : ""}><i class="bi bi-send"></i> Send</button>
         <button class="btn-outline theme-secondary ms-auto" id="skip"><i class="bi bi-skip-forward"></i> Skip</button>
       </div>
       <div class="small fg-secondary mt-3">Sends right away from <strong>${esc(gm.address)}</strong> and logs it on the restaurant's history. Read the preview first: a sent email can't be taken back.</div>` : `
       ${gm.configured ? `<div class="alert theme-info small mb-4 d-flex flex-wrap align-items-center gap-3"><span><i class="bi bi-lightning"></i> Send without leaving this page: connect your Gmail once.</span>
         <button class="btn-solid theme-primary btn-sm ms-auto" id="connect" type="button"><i class="bi bi-google"></i> Connect Gmail</button></div>` : ""}
       <div class="d-flex flex-wrap gap-3">
-        <a class="btn-solid theme-primary ${needAddr ? "disabled" : ""}" id="gmail" target="_blank" rel="noopener" ${needAddr ? 'aria-disabled="true" tabindex="-1"' : `href="${esc(gmailLink(l.email, subject, body))}"`}>
+        <a class="btn-solid theme-primary ${blocked ? "disabled" : ""}" id="gmail" target="_blank" rel="noopener" ${blocked ? 'aria-disabled="true" tabindex="-1"' : `href="${esc(gmailLink(l.email, subject, body))}"`}>
           <i class="bi bi-envelope-arrow-up"></i> Open in Gmail</a>
         <button class="btn-outline theme-success" id="sent" ${opened ? "" : "disabled"} title="Press after you've sent it in Gmail"><i class="bi bi-check-lg"></i> I sent it</button>
         <button class="btn-outline theme-secondary ms-auto" id="skip"><i class="bi bi-skip-forward"></i> Skip</button>
       </div>
       <div class="small fg-secondary mt-3">Gmail opens in a new tab. Send it there, come back, and press <strong>I sent it</strong>.</div>`}`;
-    if (!gm.connected && !needAddr) $("gmail").onclick = () => { opened = true; $("sent").disabled = false; };
+    if (!gm.connected && !blocked) $("gmail").onclick = () => { opened = true; $("sent").disabled = false; };
     $("skip").onclick = () => { skipped.add(l.id); opened = false; render(); };
-    if (gm.connected && !needAddr) $("send").onclick = async () => {
+    if (gm.connected && !blocked) $("send").onclick = async () => {
       if (busy) return;
       busy = true; $("send").disabled = true; $("send").innerHTML = '<i class="bi bi-hourglass-split"></i> Sending…';
       try {

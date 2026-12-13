@@ -6,8 +6,8 @@
   <title>Restaurant · Phoenix POS CRM</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ" crossorigin="anonymous">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="assets/app.css?v=20261217" rel="stylesheet">
-  <link href="assets/phoenix.css?v=20261217" rel="stylesheet">
+  <link href="assets/app.css?v=20261218" rel="stylesheet">
+  <link href="assets/phoenix.css?v=20261218" rel="stylesheet">
 </head>
 <body class="bg-2 px-loading" data-page="leads" data-scope="off" data-leads="off">
 <main class="container-fluid py-7 md:px-7">
@@ -87,7 +87,8 @@
           <div class="tab-pane" id="tEmail">
             <div class="alert theme-secondary small mb-3"><i class="bi bi-info-circle"></i> Opens a ready-to-send draft in your Gmail. Send it there, then press "Log as sent". To email many restaurants in a row, use the <a href="outreach.html" target="_top">Outreach</a> page.</div>
             <div class="alert theme-warning small mb-3 d-none" id="addrWarn"><i class="bi bi-exclamation-triangle"></i> Add your business mailing address on the <a href="outreach.html" target="_top">Outreach</a> page first: every sales email needs one.</div>
-            <select class="form-control form-control-sm mb-3" id="tpl" aria-label="Template"></select>
+            <select class="form-control form-control-sm mb-2" id="tpl" aria-label="Template"></select>
+            <div class="small mb-3" id="ageLine"></div>
             <input class="form-control form-control-sm mb-3" id="subject" aria-label="Subject">
             <textarea class="form-control form-control-sm mb-3" rows="6" id="body" aria-label="Email text"></textarea>
             <div class="d-flex gap-3 flex-wrap">
@@ -137,8 +138,8 @@
 
 <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-+PW0IDVGGwmpaBQvcXY+W0BcpHpITFB3dSfSoGvDdHtLbrLpSbpGcvtQRM/BJpz+" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-<script src="assets/config.js?v=20261217"></script>
-<script src="assets/app.js?v=20261217"></script>
+<script src="assets/config.js?v=20261218"></script>
+<script src="assets/app.js?v=20261218"></script>
 <script>
 ready.then(async () => {
   const $ = id => document.getElementById(id);
@@ -316,10 +317,14 @@ ready.then(async () => {
   // Email templates are shared with the Outreach page (assets/app.js) and signed by whoever is logged in.
   const me = D.me.name;
   $("tpl").innerHTML = Object.entries(EMAIL_TEMPLATES).map(([k, t]) => `<option value="${k}">Template: ${esc(t.label)}</option>`).join("");
-  $("tpl").value = isOpeningSoon(L) || (licenseAge(L.licensed_on) ?? 99) < 12 ? "new" : "intro";
+  $("tpl").value = autoTemplateKey(L);
   function setMailto() {
     // No sending without the legally required mailing address, and never to "do not contact".
-    const blocked = !!L.do_not_contact || !mailAddress();
+    // "Congrats on opening" must never go to a restaurant that has been open a while (or whose age we can't prove).
+    const age = ageInfo(L), wrongTpl = $("tpl").value === "new" && !age.isNew;
+    $("ageLine").innerHTML = `${ageBadge(L)} <span class="fg-secondary">${esc(age.detail)}</span>` + (wrongTpl
+      ? `<div class="alert theme-danger small mt-2 mb-0"><i class="bi bi-exclamation-octagon"></i> This email says <strong>congrats on opening</strong>, but this restaurant is not known to be new. Sending is blocked: pick an intro template.</div>` : "");
+    const blocked = !!L.do_not_contact || !mailAddress() || wrongTpl;
     const q = new URLSearchParams({ subject: $("subject").value, body: $("body").value }).toString().replace(/\+/g, "%20");
     $("mailto").href = `mailto:${encodeURIComponent(L.email || "")}?${q}`;
     $("gmail").href = gmailLink(L.email, $("subject").value, $("body").value);

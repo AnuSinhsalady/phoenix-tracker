@@ -143,6 +143,22 @@ function newBadge(r) {
   return "";
 }
 
+// How long has this restaurant been open? Drives the age badge and which first email is right on the Outreach page.
+// Only a license from the last 12 months (or a pending one) counts as "new": no license date is treated as established,
+// so we never say "congrats on opening" to a restaurant that's been around for years.
+function ageInfo(r) {
+  const m = licenseAge(r.licensed_on);
+  if (isOpeningSoon(r)) return { isNew: true, tone: "warning", label: "Opening soon", detail: "The license is still pending: probably not open yet." };
+  if (m !== null && m < 12) return { isNew: true, tone: "success", label: `New · ${licenseMonth(r)}`,
+    detail: `Licensed ${licenseMonth(r)}, ${m < 0 ? "a date still to come" : m === 0 ? "this month" : m + (m === 1 ? " month" : " months") + " ago"}.` };
+  if (m !== null) { const y = Math.floor(m / 12); return { isNew: false, tone: "secondary", label: `Open ~${y} yr${y === 1 ? "" : "s"}`, detail: `Licensed ${licenseMonth(r)}.` }; }
+  if (r.license_no) return { isNew: false, tone: "secondary", label: "Open 7+ yrs", detail: "Its business license dates from before 2019." };
+  return { isNew: false, tone: "secondary", label: "Age unknown", detail: "No license date found, so it's treated as an established restaurant." };
+}
+function ageBadge(r) { const a = ageInfo(r); return `<span class="badge badge-subtle theme-${a.tone}" title="${esc(a.detail)}"><i class="bi bi-calendar-check"></i> ${esc(a.label)}</span>`; }
+// The first email that fits: congrats only for a new restaurant, the plain intro for everyone else.
+function autoTemplateKey(r) { return ageInfo(r).isNew ? "new" : "intro"; }
+
 // Email: sent by hand from each person's own Gmail (the Outreach page and each restaurant's page).
 // Templates use {restaurant}, {street} and {my name}; edits are saved in this browser.
 const EMAIL_TEMPLATES = {
@@ -166,8 +182,8 @@ function emailTemplate(key) {
 function fillEmail(text, r) {
   const street = (r.address || "").split(",")[0].trim();
   return text
-    .replace(/Hi \{restaurant\} team,/g, r.owner_first ? `Hi ${r.owner_first},` : "Hi {restaurant} team,")   // "Hi Maria," when the city license names the owner
-    .replace(/ (at|on) \{street\}/g, street ? ` $1 ${street}` : "")      // "at {street}" disappears when there's no address
+    .replace(/Hi \{restaurant\} team,/g, () => r.owner_first ? `Hi ${r.owner_first},` : "Hi {restaurant} team,")   // "Hi Maria," when the city license names the owner
+    .replace(/ (at|on) \{street\}/g, (_, w) => street ? ` ${w} ${street}` : "")      // "at {street}" disappears when there's no address
     .replaceAll("{street}", street).replaceAll("{restaurant}", r.name || "").replaceAll("{my name}", D.me?.name || "");
 }
 // The law on sales emails (CAN-SPAM) needs a real postal address and a way to say no in every email.
