@@ -103,7 +103,9 @@ def same_place(name_a: str, address_a: str, name_b: str, address_b: str) -> bool
     a, b = house(address_a), house(address_b)
     if not a or not b or street(address_a) != street(address_b):
         return False
-    score = name_score(name_a, name_b)
+    # "El Cantarito" is the "Cantarito Taqueria Y Karaoke" at the same address: a leading article doesn't count.
+    bare_a, bare_b = (re.sub(r"^(el|la|los|las|the)\s+", "", n, flags=re.I) for n in (name_a, name_b))
+    score = max(name_score(name_a, name_b), name_score(bare_a, bare_b))
     return score >= 0.6 if a == b else abs(int(a) - int(b)) <= 100 and score >= 0.95
 
 

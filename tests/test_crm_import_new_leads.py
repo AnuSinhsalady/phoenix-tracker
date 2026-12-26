@@ -18,6 +18,7 @@ import import_new_leads as inl  # noqa: E402
     (("Smash And Slice", "6085 S Ft Apache RD"), ("Smash & Slice", "6085 S Fort Apache Rd Ste 180")),
     (("Nacho Daddy - Kitchen", "3040 RIGEL"), ("Nacho Daddy at AREA15", "3040 Rigel Avenue")),
     (("Molly's Tea", "3400 S JONES BLVD STE 20"), ("Molly Vegas INC", "3400 S Jones Blvd")),
+    (("El Cantarito", "5006 S MARYLAND PKWY STE 17-18"), ("Cantarito Taqueria Y Karaoke", "5006 S Maryland Pkwy")),
     (("Fiesta Pinolera Restaurant", "901 N Pecos RD"), ("Fiesta Pinolera Restaurant", "941 North Pecos Road")),
 ])
 def test_same_place(a, b):
